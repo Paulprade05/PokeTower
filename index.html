@@ -17,8 +17,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
-  <script type="module" crossorigin src="./assets/index-CaVMthXV.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-DqmshufC.css">
+  <script type="module" crossorigin src="./assets/index-BejmCPZ1.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DaHkJAqd.css">
 </head>
 <body>
 <div id="stage">
@@ -55,7 +55,7 @@
       <button class="tile" id="t-dex"><span class="tile-pic ico-dex">◉</span><b class="ol-s">Enemigos</b></button>
       <button class="tile" id="t-help"><span class="tile-pic ico-help">?</span><b class="ol-s">Ayuda</b></button>
     </nav>
-    <footer>Sprites y retratos: <a href="https://sprites.pmdcollab.org" target="_blank" rel="noopener">PMD SpriteCollab</a> (créditos a sus artistas) · Pokémon © Nintendo / Game Freak / Creatures · Fangame sin ánimo de lucro · v4.2</footer>
+    <footer>Sprites y retratos: <a href="https://sprites.pmdcollab.org" target="_blank" rel="noopener">PMD SpriteCollab</a> (créditos a sus artistas) · Pokémon © Nintendo / Game Freak / Creatures · Fangame sin ánimo de lucro · v5.0</footer>
   </section>
 
   <!-- SELECCIÓN DE MAPA -->
@@ -68,7 +68,7 @@
   <section id="heroes-screen" class="screen sub hidden">
     <header class="subbar"><button class="round-btn back" data-back>◀</button><h2 class="ol">Héroes</h2><div class="coins sm"><i class="pcoin"></i><span class="ol coins-v">0</span></div></header>
     <div class="heroes-wrap">
-      <div id="hero-list" class="scroll"></div>
+      <div class="lcol hl-col"><div id="hero-list" class="scroll"></div></div>
       <div id="hero-detail"></div>
     </div>
   </section>
@@ -85,7 +85,7 @@
   <section id="towers-screen" class="screen sub hidden">
     <header class="subbar"><button class="round-btn back" data-back>◀</button><h2 class="ol">Mis Pokémon</h2><div class="tabs" id="class-tabs"></div></header>
     <div class="towers-wrap">
-      <div id="tower-grid" class="scroll"></div>
+      <div class="lcol tg-col"><div id="tower-grid" class="scroll"></div></div>
       <div id="tower-detail" class="scroll"></div>
     </div>
   </section>
@@ -113,6 +113,7 @@
         </div>
       </div>
       <div id="panel"></div>
+      <button id="place-x"><span class="ol-s">Toca el mapa para colocarlo</span><i>✕</i></button>
       <div id="abils"></div>
       <div id="toasts"></div>
       <div id="banner" class="ol"></div>
@@ -127,6 +128,7 @@
     </div>
     <aside id="shop">
       <div class="dex-top"><i class="lens"></i><i class="led r"></i><i class="led y"></i><i class="led g"></i><span class="ol">POKÉMON</span></div>
+      <div id="shop-tabs"></div>
       <div id="shop-list"></div>
     </aside>
     <div id="tip"></div>
@@ -150,7 +152,7 @@
     <div class="pause-row"><button class="round-btn mute-btn dark">🔊</button><button class="round-btn dark" id="pause-set" title="Ajustes">⚙</button></div></div></div>
   <div class="modal" id="settings"><div class="box"><h3 class="ol">Ajustes</h3>
     <div class="set-list">
-      <div class="set"><span>Calidad gráfica</span><div class="seg" data-set="quality"><button data-v="low">Baja</button><button data-v="mid">Media</button><button data-v="high">Alta</button></div></div>
+      <div class="set"><span>Calidad gráfica</span><div class="seg" data-set="quality"><button data-v="auto">Auto</button><button data-v="low">Baja</button><button data-v="mid">Media</button><button data-v="high">Alta</button></div></div>
       <div class="set"><span>Números de daño</span><button class="tog" data-set="dmgNums"></button></div>
       <div class="set"><span>Sacudida de pantalla</span><button class="tog" data-set="shake"></button></div>
       <div class="set"><span>Rondas automáticas</span><button class="tog" data-set="autoStart"></button></div>
@@ -180,6 +182,8 @@
     </ul><button class="chunky green" data-close><span class="ol">¡A jugar!</span></button></div></div>
   <div class="modal" id="tinfo"><div class="box wide2 tinfo-box"><div id="tinfo-body"></div><button class="chunky green" data-close><span class="ol">Cerrar</span></button></div></div>
   <div class="modal" id="dex"><div class="box wide"><h3 class="ol">Enemigos</h3><div id="dex-list"></div><button class="chunky green" data-close><span class="ol">Cerrar</span></button></div></div>
+  <div class="modal ask" id="ask"><div class="box"><h3 class="ol" id="ask-title"></h3><p id="ask-text"></p>
+    <div class="ask-btns"><button class="chunky grey" id="ask-no"><span class="ol-s">Cancelar</span></button><button class="chunky green" id="ask-ok"><span class="ol">Aceptar</span></button></div></div></div>
   <div id="loading"><div class="logo-ball"></div><span class="ol">Cargando…</span></div>
 </div>
 <div id="rotate"><div class="rot-phone"></div><b class="ol">Gira el móvil</b><p>PokéTower se juega en horizontal</p></div>
