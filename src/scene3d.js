@@ -566,6 +566,43 @@ function cloudTexture() {
   return t;
 }
 
+// ---------- pase final "estilo sprite": contorno oscuro donde cambia la altura y sombreado en pocas bandas ----------
+const SPRITE_FRAG = `
+uniform sampler2D tColor; uniform sampler2D tDepth; uniform vec2 texel; uniform float bands; uniform float edge;
+varying vec2 vUv;
+float D(vec2 o) { return texture2D(tDepth, vUv + o * texel).x; }
+void main() {
+  vec3 col = texture2D(tColor, vUv).rgb;
+  float d = D(vec2(0.0));
+  // borde de un objeto elevado (árbol, roca, casa…): algún vecino está bastante más abajo
+  float far = max(max(D(vec2(1.0, 0.0)), D(vec2(-1.0, 0.0))), max(D(vec2(0.0, 1.0)), D(vec2(0.0, -1.0))));
+  float outline = step(edge, far - d);
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  vec3 c = clamp(gl_FragColor.rgb, 0.0, 1.0);
+  // sombreado por bandas conservando el tono (como la paleta corta de los sprites)
+  float L = max(dot(c, vec3(0.299, 0.587, 0.114)), 1e-3);
+  float Lq = max(floor(L * bands + 0.5) / bands, 0.5 / bands);
+  c = clamp(c * (Lq / L), 0.0, 1.0);
+  // algo más de saturación
+  float g = dot(c, vec3(0.299, 0.587, 0.114)); c = clamp(mix(vec3(g), c, 1.15), 0.0, 1.0);
+  // contorno: versión muy oscura del propio color
+  c = mix(c, c * 0.28 + vec3(0.03, 0.02, 0.01), outline * 0.9);
+  gl_FragColor = vec4(c, 1.0);
+}`;
+function spritePass() {
+  const rt = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true });
+  rt.depthTexture = new THREE.DepthTexture(2, 2);
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { tColor: { value: rt.texture }, tDepth: { value: rt.depthTexture }, texel: { value: new THREE.Vector2(0.5, 0.5) }, bands: { value: 7 }, edge: { value: 6 / 1999 } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: SPRITE_FRAG, depthTest: false, depthWrite: false,
+  });
+  const scene = new THREE.Scene(); scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat));
+  return { rt, mat, scene, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), size: new THREE.Vector2() };
+}
+
 // ---------- mundo ----------
 export class World3D {
   constructor(canvas) {
@@ -585,6 +622,7 @@ export class World3D {
     this.scene = null; this.anim = [];
     // segundos mínimos entre repintados cuando sólo se mueve la animación ambiental (agua, nieve…)
     this.animStep = 1 / 30; this.lastR = -1; this.dirty = true;
+    this.post = spritePass();
   }
   resize(pr) { this.renderer.setPixelRatio(pr); this.renderer.setSize(this.cw || W, this.ch || H, false); this.dirty = true; }
   // coordenadas de juego -> pantalla: identidad (h eleva ligeramente en pantalla para efectos)
@@ -833,14 +871,18 @@ export class World3D {
     if (!this.dirty && (!this.anim.length || t - this.lastR < this.animStep)) return;
     this.dirty = false; this.lastR = t;
     for (const a of this.anim) { if (a.uniforms) a.uniforms.t.value = t; else a.tick(t); }
-    this.renderer.render(this.scene, this.camera);
+    const P = this.post, r = this.renderer;
+    r.getDrawingBufferSize(P.size);
+    if (P.rt.width !== P.size.x || P.rt.height !== P.size.y) { P.rt.setSize(P.size.x, P.size.y); P.mat.uniforms.texel.value.set(1 / P.size.x, 1 / P.size.y); }
+    r.setRenderTarget(P.rt); r.render(this.scene, this.camera);
+    r.setRenderTarget(null); r.render(P.scene, P.cam);
   }
 }
 
 // ---------- miniaturas de mapas (render real de la escena) ----------
 const thumbCache = {};
 let thumbWorld = null;
-export function mapThumb(map, w = 240, h = 154) {
+export function mapThumb(map, w = 480, h = 307) {
   const key = map.id + ':' + w;
   if (thumbCache[key]) return thumbCache[key];
   if (!thumbWorld) thumbWorld = new World3D(document.createElement('canvas'));

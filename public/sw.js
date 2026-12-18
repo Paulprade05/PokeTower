@@ -2,7 +2,7 @@
 // - Navegación: red primero, caché si no hay conexión.
 // - Archivos propios (JS/CSS con hash, iconos): caché primero.
 // - Sprites (SpriteCollab) y fuentes: caché primero, se guardan al usarse.
-const VERSION = 'v5.2';
+const VERSION = 'v5.3';
 const CORE = `pt-core-${VERSION}`, MEDIA = 'pt-media-v1';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 const MEDIA_HOSTS = ['raw.githubusercontent.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
