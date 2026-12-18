@@ -3,6 +3,11 @@ import { UI } from './ui.js';
 
 UI.init();
 
+// sin menús ni gestos del navegador (mantener pulsado, zoom con dos dedos, doble toque): sólo mensajes del juego
+addEventListener('contextmenu', ev => ev.preventDefault());
+addEventListener('gesturestart', ev => ev.preventDefault());
+addEventListener('dblclick', ev => ev.preventDefault());
+
 // PWA: sólo en producción (en desarrollo la caché taparía los cambios de Vite)
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   addEventListener('load', () => {

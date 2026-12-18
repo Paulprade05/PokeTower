@@ -572,6 +572,8 @@ export class World3D {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // el mapa es estático: la sombra se calcula una vez por mapa, no en cada frame
+    this.renderer.shadowMap.autoUpdate = false;
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1.0;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -581,8 +583,10 @@ export class World3D {
     this.camera.up.set(0, 0, -1);
     this.camera.lookAt(0, 0, 0);
     this.scene = null; this.anim = [];
+    // segundos mínimos entre repintados cuando sólo se mueve la animación ambiental (agua, nieve…)
+    this.animStep = 1 / 30; this.lastR = -1; this.dirty = true;
   }
-  resize(pr) { this.renderer.setPixelRatio(pr); this.renderer.setSize(this.fw || W, this.fh || H, false); }
+  resize(pr) { this.renderer.setPixelRatio(pr); this.renderer.setSize(this.cw || W, this.ch || H, false); this.dirty = true; }
   // coordenadas de juego -> pantalla: identidad (h eleva ligeramente en pantalla para efectos)
   project(gx, gy, h = 0) { return { x: gx, y: gy - h * 0.35, s: 1 }; }
   unproject(sx, sy) { return { x: sx, y: sy }; }
@@ -594,10 +598,17 @@ export class World3D {
     });
     this.scene = null; this.anim = [];
   }
-  setView(fw, fh) {
-    this.fw = fw; this.fh = fh;
+  // fw/fh: unidades de juego visibles; cw/ch: tamaño del lienzo en px lógicos
+  setView(fw, fh, cw = fw, ch = fh) {
+    this.fw = fw; this.fh = fh; this.cw = cw; this.ch = ch; this.dirty = true;
     Object.assign(this.camera, { left: -fw / 2, right: fw / 2, top: fh / 2, bottom: -fh / 2 });
     this.camera.updateProjectionMatrix();
+  }
+  // desplaza la cámara (dx,dy en unidades de juego) cuando el campo no está centrado
+  camShift(dx, dy) {
+    const c = this.camera;
+    Object.assign(c, { left: -this.fw / 2 - dx, right: this.fw / 2 - dx, top: this.fh / 2 + dy, bottom: -this.fh / 2 + dy });
+    c.updateProjectionMatrix(); this.dirty = true;
   }
   setMap(map, texScale = 1.6, extend = true) {
     const mx = extend ? MX : 0, my = extend ? MY : 0;
@@ -612,6 +623,7 @@ export class World3D {
     sun.shadow.mapSize.set(this.shadowSize || 2048, this.shadowSize || 2048);
     Object.assign(sun.shadow.camera, { left: -720 - mx, right: 720 + mx, top: 620 + my, bottom: -620 - my, near: 100, far: 2000 });
     this.renderer.shadowMap.enabled = this.shadowSize !== 0;
+    this.renderer.shadowMap.needsUpdate = true; this.dirty = true;
     sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.5;
     S.add(sun); S.add(sun.target);
     const field = new THREE.Mesh(new THREE.PlaneGeometry(W + mx * 2, H + my * 2), new THREE.MeshStandardMaterial({ map: groundTexture(map, texScale, mx, my), roughness: 0.95 }));
@@ -817,6 +829,9 @@ export class World3D {
   }
   render(t) {
     if (!this.scene) return;
+    // sin cambios: el lienzo WebGL conserva el último frame
+    if (!this.dirty && (!this.anim.length || t - this.lastR < this.animStep)) return;
+    this.dirty = false; this.lastR = t;
     for (const a of this.anim) { if (a.uniforms) a.uniforms.t.value = t; else a.tick(t); }
     this.renderer.render(this.scene, this.camera);
   }

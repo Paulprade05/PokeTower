@@ -10,6 +10,8 @@ import { upgradeIcon } from './upicons.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
+// escribe texto sólo si cambia (evita recalcular estilos del DOM cada décima)
+const setTxt = (e, v) => { if (e.textContent !== v) e.textContent = v; };
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const fmt = n => Math.floor(n).toLocaleString('es-ES');
 const SHOP_KEYS = ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P', 'A', 'S', 'D', 'F', 'G', 'H', 'J'];
@@ -27,7 +29,7 @@ const Save = {
   key: 'poketower.v1', gameKey: 'poketower.save',
   data: { medals: {}, best: {}, mute: false, seenHelp: false, xp: 0, level: 1, coins: 0, heroes: { pikachu: true }, hero: 'pikachu', know: [], powers: {},
     txp: {}, ups: {}, seenTowers: [],
-    settings: { quality: 'high', dmgNums: true, shake: true, autoStart: false, leftShop: false, touchOffset: true } },
+    settings: { quality: 'auto', dmgNums: true, shake: true, autoStart: false, leftShop: false, touchOffset: true } },
   load() {
     try { Object.assign(this.data, JSON.parse(localStorage.getItem(this.key)) || {}); } catch (e) { console.warn('Progreso corrupto, se reinicia', e); }
     const d = this.data;
@@ -35,7 +37,9 @@ const Save = {
     for (const m in d.medals) for (const k in d.medals[m]) if (!k.includes(':')) { d.medals[m][medalKey(k, 'standard')] = true; delete d.medals[m][k]; }
     if (!HEROES[d.hero] || !d.heroes[d.hero]) d.hero = 'pikachu';
     d.know = d.know.filter(id => KNOWLEDGE.some(k => k.id === id));
-    d.settings = Object.assign({ quality: 'high', dmgNums: true, shake: true, autoStart: false, leftShop: false, touchOffset: true }, d.settings);
+    d.settings = Object.assign({ quality: 'auto', dmgNums: true, shake: true, autoStart: false, leftShop: false, touchOffset: true }, d.settings);
+    // v5: la calidad pasa a automática una vez (antes 'alta' por defecto, demasiado pesada en móvil)
+    if (!d.settings.qv) { d.settings.quality = 'auto'; d.settings.qv = 1; }
     if (!d.seenTowers.length) d.seenTowers = TOWER_ORDER.filter(k => this.towerOpen(k));
   },
   // desbloqueos: Pokémon por nivel de entrenador, mejoras por XP de cada Pokémon
@@ -134,13 +138,17 @@ export const UI = {
     // el escenario cubre TODA la pantalla (también bajo el notch y la barra de inicio);
     // las zonas seguras sólo apartan los controles (variables --il/--ir/--it/--ib en unidades del escenario)
     const aw = innerWidth, ah = innerHeight;
-    const SHOP = 240;
-    const s = Math.min((aw - l - r) / (W + SHOP), (ah - t - b) / H);
+    // móvil: interfaz compacta con altura lógica fija (letra legible) y mapa escalado aparte
+    const compact = matchMedia('(pointer: coarse)').matches && Math.min(aw, ah) < 600;
+    const LH = 440, SHOP = compact ? 196 : 240;
+    const s = compact ? ah / LH : Math.min((aw - l - r) / (W + SHOP), (ah - t - b) / H);
     const ls = !!Save.data.settings.leftShop;
     // la tienda se ensancha para cubrir la zona segura de su lado sin perder espacio útil
     const shopIn = (ls ? l : r) / s, shopW = SHOP + shopIn;
-    const fw = Math.min(aw / s - shopW, W + VIEW_MX * 2), fh = Math.min(ah / s, H + VIEW_MY * 2);
+    let fw, fh;
+    if (compact) { fw = aw / s - shopW; fh = LH; } else { fw = Math.min(aw / s - shopW, W + VIEW_MX * 2); fh = Math.min(ah / s, H + VIEW_MY * 2); }
     const st = $('#stage');
+    st.classList.toggle('compact', compact); document.body.classList.toggle('compact', compact);
     st.style.width = fw + shopW + 'px'; st.style.height = fh + 'px'; st.style.setProperty('--shw', shopW + 'px');
     st.style.transform = `scale(${s})`; st.style.setProperty('--ui-s', s);
     const left = Math.max(0, (aw - (fw + shopW) * s) / 2), top = Math.max(0, (ah - fh * s) / 2);
@@ -149,20 +157,48 @@ export const UI = {
     const vars = { '--il': il, '--ir': ir, '--it': it, '--ib': ib, '--fl': ls ? 0 : il, '--fr': ls ? ir : 0, '--shl': ls ? il : 0, '--shr': ls ? 0 : ir };
     for (const [k, v] of Object.entries(vars)) st.style.setProperty(k, v + 'px');
     $('#field').style.width = fw + 'px';
-    this.view = { fw, fh, ox: (fw - W) / 2, oy: (fh - H) / 2 };
+    // z: px lógicos por unidad de juego. En compacto el campo 1000x640 entero cabe fuera del notch
+    const fl = ls ? 0 : il, fr = ls ? ir : 0;
+    const z = compact ? Math.min((fw - fl - fr) / W, fh / H) : 1;
+    const gw = fw / z, gh = fh / z;
+    const ox = compact ? (fl + (fw - fl - fr - W * z) / 2) / z : (gw - W) / 2, oy = (gh - H) / 2;
+    this.view = { fw, fh, z, gw, gh, ox, oy };
     // móvil en vertical: aviso de girar y pausa
     if (this.game && !this.game.over && !this.paused && matchMedia('(orientation: portrait) and (pointer: coarse)').matches) this.setPause(true);
-    this.scale = s;
+    this.scale = s; this.compact = compact;
+    const q = this.quality();
+    const dpr = s * (devicePixelRatio || 1);
+    const pr = Math.min(q === 'high' ? 2 : q === 'mid' ? 1.25 : 0.85, dpr);
+    if (this.world) { this.world.setView(gw, gh, fw, fh); this.world.camShift(ox - (gw - W) / 2, oy - (gh - H) / 2); this.world.resize(pr); }
+    this.over.resize(Math.min(q === 'high' ? 2 : q === 'mid' ? 1.5 : 1, dpr), gw, gh, z, ox, oy);
+    this.repage();
+  },
+  // calidad efectiva: 'auto' empieza en media en móvil y baja sola si van pocos FPS
+  quality() {
     const q = Save.data.settings.quality;
-    const pr = Math.min(q === 'high' ? 2 : q === 'mid' ? 1.3 : 0.9, s * (devicePixelRatio || 1));
-    if (this.world) { this.world.setView(fw, fh); this.world.resize(pr); }
-    this.over.resize(Math.min(q === 'low' ? 1.25 : 2, s * (devicePixelRatio || 1)), fw, fh);
+    if (q !== 'auto') return q;
+    if (!this.autoQ) this.autoQ = matchMedia('(pointer: coarse)').matches ? 'mid' : 'high';
+    return this.autoQ;
+  },
+  // medidor de FPS para la calidad automática
+  perfTick(dt) {
+    if (Save.data.settings.quality !== 'auto' || this.paused || !this.game || document.hidden) { this.pf = null; return; }
+    const p = this.pf || (this.pf = { t: 0, n: 0 });
+    p.t += dt; p.n++;
+    if (p.t < 4) return;
+    const fps = p.n / p.t; this.pf = null;
+    if (fps < 42 && this.autoQ !== 'low') {
+      this.autoQ = this.autoQ === 'high' ? 'mid' : 'low';
+      this.applySettings();
+      if (this.world && this.game) this.world.setMap(this.game.map, this.autoQ === 'low' ? 1.1 : 1.6);
+    }
   },
   // ---------------- AJUSTES ----------------
   applySettings() {
     const st = Save.data.settings;
-    this.over.opts = { fx: st.quality === 'low' ? 'low' : 'high', dmgNums: st.dmgNums, shake: st.shake };
-    if (this.world) this.world.shadowSize = st.quality === 'low' ? 0 : st.quality === 'mid' ? 1024 : 2048;
+    const q = this.quality();
+    this.over.opts = { fx: q === 'low' ? 'low' : 'high', dmgNums: st.dmgNums, shake: st.shake };
+    if (this.world) { this.world.shadowSize = q === 'low' ? 0 : q === 'mid' ? 1024 : 2048; this.world.animStep = q === 'high' ? 1 / 30 : q === 'mid' ? 1 / 20 : 1 / 10; }
     $('#play').classList.toggle('left-shop', !!st.leftShop);
     if (this.view) this.fit();
   },
@@ -173,8 +209,9 @@ export const UI = {
       $$('#settings .tog').forEach(b => { const v = b.dataset.set === 'sound' ? !Save.data.mute : !!st[b.dataset.set]; b.classList.toggle('on', v); b.textContent = v ? 'SÍ' : 'NO'; });
     };
     $$('#settings .seg button').forEach(b => b.onclick = () => {
-      const key = b.parentElement.dataset.set; st[key] = b.dataset.v; Save.store(); sync(); this.applySettings(); this.fit();
-      if (this.game && this.world && key === 'quality') this.world.setMap(this.game.map, st.quality === 'low' ? 1.1 : 1.6);
+      const key = b.parentElement.dataset.set; st[key] = b.dataset.v; if (key === 'quality') this.autoQ = null;
+      Save.store(); sync(); this.applySettings(); this.fit();
+      if (this.game && this.world && key === 'quality') this.world.setMap(this.game.map, this.quality() === 'low' ? 1.1 : 1.6);
     });
     $$('#settings .tog').forEach(b => b.onclick = () => {
       const key = b.dataset.set;
@@ -193,20 +230,20 @@ export const UI = {
     $('#t-know').onclick = () => { Sfx.init(); this.showKnow(); };
     $('#t-powers').onclick = () => { Sfx.init(); this.showPowers(); };
     $('#t-dex').onclick = () => this.showDex();
-    $('#t-help').onclick = () => this.modal('#help');
+    $('#t-help').onclick = () => { this.modal('#help'); this.pager($('#help .help'), 'help'); };
     $('#t-towers').onclick = () => { Sfx.init(); this.showTowers(); };
     $('#set-btn').onclick = () => this.showSettings();
     $('#pause-set').onclick = () => this.showSettings();
     $('[data-close-set]').onclick = () => { if (this.settingsBack) this.modal(this.settingsBack); else this.closeModals(); };
     $('#reset-all').onclick = () => {
-      if (!confirm('¿Borrar TODO el progreso (nivel, monedas, héroes, XP de Pokémon, medallas y partida guardada)? No se puede deshacer.')) return;
-      localStorage.removeItem(Save.key); Save.clearGame(); location.reload();
+      this.ask('Borrar progreso', 'Se borrará TODO: nivel, monedas, héroes, XP de Pokémon, medallas y partida guardada. No se puede deshacer.', 'Borrar', 'red')
+        .then(ok => { if (ok) { localStorage.removeItem(Save.key); Save.clearGame(); location.reload(); } });
     };
     const fsOk = document.documentElement.requestFullscreen && !matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
     $('#fs-btn').classList.toggle('hidden', !fsOk);
     $('#fs-btn').onclick = () => this.toggleFullscreen();
     $$('[data-back]').forEach(b => b.onclick = () => this.showMenu());
-    $('#know-reset').onclick = () => { if (Save.data.know.length && confirm('¿Reiniciar el Conocimiento? Recuperas todos los puntos.')) { Save.data.know = []; Save.store(); this.showKnow(); } };
+    $('#know-reset').onclick = () => { if (Save.data.know.length) this.ask('Reiniciar Conocimiento', 'Recuperas todos los puntos para repartirlos de nuevo.', 'Reiniciar').then(ok => { if (ok) { Save.data.know = []; Save.store(); this.showKnow(); } }); };
     $$('.mute-btn').forEach(b => b.onclick = () => { Save.data.mute = !Save.data.mute; Save.store(); this.syncMute(); });
     $$('[data-close]').forEach(b => b.onclick = () => { this.closeModals(); if (this.game) this.paused = false; });
     $('#diff-go').onclick = () => this.launch();
@@ -279,6 +316,7 @@ export const UI = {
       grid.appendChild(card);
     }
     if (!list.length) grid.innerHTML = '<p class="ol-s empty">Sin mapas</p>';
+    this.pager(grid, 'maps' + this.level);
     if (this.three) this.loadThumbs();
   },
   // miniaturas 3D generadas de una en una para no bloquear
@@ -333,9 +371,21 @@ export const UI = {
     $('#diff-hero').innerHTML = `<img src="${SPR.portrait(Hd.evo[0])}" alt=""><span><small>Héroe</small><b class="ol-s">${Hd.name}</b></span><em>Cambiar</em>`;
     $('#diff-hero').style.setProperty('--c', Hd.col);
   },
-  launch() {
-    if (Save.getGame() && !confirm('Empezar una partida nueva borrará la partida guardada. ¿Continuar?')) return;
+  async launch() {
+    if (Save.getGame() && !(await this.ask('Partida nueva', 'Empezar una partida nueva borrará la partida guardada.', 'Empezar'))) return;
     this.closeModals(); this.start(this.mapIdx, this.diffKey, this.modeKey);
+  },
+  // diálogo propio del juego (sustituye a confirm() del navegador); se abre encima de cualquier menú
+  ask(title, text, okLabel = 'Aceptar', col = 'green') {
+    const m = $('#ask');
+    $('#ask-title').textContent = title; $('#ask-text').textContent = text;
+    const ok = $('#ask-ok'); ok.className = 'chunky ' + col; ok.querySelector('span').textContent = okLabel;
+    m.classList.add('open'); Sfx.play('click');
+    return new Promise(res => {
+      const done = v => { m.classList.remove('open'); ok.onclick = $('#ask-no').onclick = m.onclick = null; res(v); };
+      ok.onclick = () => done(true); $('#ask-no').onclick = () => done(false);
+      m.onclick = ev => { if (ev.target === m) done(false); };
+    });
   },
   // ---------------- HÉROES ----------------
   showHeroes() {
@@ -351,6 +401,7 @@ export const UI = {
       list.appendChild(b);
       SPR.preload(Hd.evo);
     }
+    this.pager(list, 'heroes');
     const Hd = HEROES[this.heroView], own = Save.data.heroes[this.heroView];
     const act = own ? (this.heroView === Save.data.hero ? '<button class="chunky grey" disabled><span class="ol">SELECCIONADO</span></button>' : '<button class="chunky green" id="h-sel"><span class="ol">SELECCIONAR</span></button>')
       : `<button class="chunky ${Save.data.coins >= Hd.unlock ? 'blue' : 'grey'}" id="h-buy"><span class="ol">DESBLOQUEAR</span><small><i class="pcoin"></i> ${fmt(Hd.unlock)}</small></button>`;
@@ -367,6 +418,7 @@ export const UI = {
       if (Save.data.coins < Hd.unlock) { Sfx.play('deny'); return; }
       Save.data.coins -= Hd.unlock; Save.data.heroes[this.heroView] = true; Save.data.hero = this.heroView; Save.store(); Sfx.play('buy'); this.showHeroes();
     };
+    this.pager($('.hd-levels'), 'hlv');
   },
   drawHeroPreview(T) {
     const cv = $('#hero-cv'); if (!cv || $('#heroes-screen').classList.contains('hidden')) return;
@@ -421,7 +473,7 @@ export const UI = {
     if (!map.dataset.pan) {
       map.dataset.pan = 1;
       let p = null;
-      map.addEventListener('pointerdown', ev => { if (ev.pointerType === 'mouse' && !ev.target.closest('.knode')) p = { x: ev.clientX, y: ev.clientY, l: map.scrollLeft, t: map.scrollTop }; });
+      map.addEventListener('pointerdown', ev => { if (!ev.target.closest('.knode')) p = { x: ev.clientX, y: ev.clientY, l: map.scrollLeft, t: map.scrollTop }; });
       addEventListener('pointermove', ev => { if (p) { map.scrollLeft = p.l - (ev.clientX - p.x) / this.scale; map.scrollTop = p.t - (ev.clientY - p.y) / this.scale; } });
       addEventListener('pointerup', () => { p = null; });
     }
@@ -456,6 +508,7 @@ export const UI = {
         grid.appendChild(c);
       }
     }
+    this.pager(grid, 'tg' + this.towerClass);
     const k = this.towerView, T = TOWERS[k], C = CLASSES[TOWER_CLASS[k]], open = Save.towerOpen(k), u = Save.upTiers(k), xp = d.txp[k] || 0;
     let html = `<div class="td-top" style="--c:${C.col}"><img src="${SPR.portrait(T.evo[T.evo.length - 1])}" alt="">
       <div><h3 class="ol">${T.name}</h3><span class="role">${ic(CLS_IC[TOWER_CLASS[k]])} ${C.n}</span><p>${T.desc}</p></div>
@@ -494,6 +547,7 @@ export const UI = {
       };
       box.appendChild(c);
     }
+    this.pager(box, 'powers');
   },
   showDex() {
     const box = $('#dex-list'); box.innerHTML = '';
@@ -502,9 +556,50 @@ export const UI = {
       const imm = (E.imm || []).map(t => DTYPE_NAMES[t]).join(', ');
       box.appendChild(el('div', 'dex-row', `<img src="${SPR.portrait(E.dex)}" alt=""><div><b>${E.n}</b> <span class="team">${E.team}</span><p>${ENEMY_INFO[k]}</p>${imm ? `<small>Inmune: ${imm}</small>` : ''}</div>`));
     }
-    this.modal('#dex');
+    this.modal('#dex'); this.pager(box, 'dex');
   },
-  modal(sel) { this.closeModals(); $(sel).classList.add('open'); },
+  modal(sel) { this.closeModals(); $(sel).classList.add('open'); this.repage(); },
+  // paginador: sólo se muestra lo que cabe en la caja y se pasa de página con ◀ ▶ o deslizando (nunca scroll)
+  pager(box, key) {
+    this.pagers = this.pagers || {}; this.pg = this.pg || {};
+    this.pagers[key] = box;
+    let bar = box.nextElementSibling;
+    if (!bar || !bar.classList.contains('pager')) {
+      bar = el('div', 'pager', '<button class="pg-b" data-d="-1">◀</button><span class="ol-s"></span><button class="pg-b" data-d="1">▶</button>');
+      box.after(bar);
+      const go = d => { const n = (box._pages || []).length; if (n < 2) return; this.pg[key] = Math.max(0, Math.min(n - 1, (this.pg[key] || 0) + d)); this.showPage(box, key); Sfx.play('click'); };
+      bar.querySelectorAll('.pg-b').forEach(b => b.onclick = () => go(+b.dataset.d));
+      let sx = null;
+      box.addEventListener('pointerdown', ev => { sx = ev.clientX; });
+      box.addEventListener('pointerup', ev => { if (sx != null && Math.abs(ev.clientX - sx) > 60) go(ev.clientX < sx ? 1 : -1); sx = null; });
+    }
+    const items = [...box.children];
+    const pages = [];
+    let i = 0;
+    while (i < items.length) {
+      items.forEach((c, j) => c.classList.toggle('pg-off', j < i));
+      const lim = box.clientHeight + 2, lw = box.clientWidth + 2;
+      let n = 0;
+      for (let j = i; j < items.length; j++) { const c = items[j]; if (c.offsetTop + c.offsetHeight <= lim && c.offsetLeft + c.offsetWidth <= lw) n++; else break; }
+      n = Math.max(1, n);
+      pages.push(items.slice(i, i + n)); i += n;
+      if (!box.clientHeight) break;
+    }
+    box._pages = pages;
+    this.pg[key] = Math.min(this.pg[key] || 0, Math.max(0, pages.length - 1));
+    this.showPage(box, key);
+  },
+  showPage(box, key) {
+    const pages = box._pages || [], cur = new Set(pages[this.pg[key]] || []);
+    for (const c of box.children) c.classList.toggle('pg-off', !cur.has(c));
+    const bar = box.nextElementSibling;
+    bar.classList.toggle('hidden', pages.length < 2);
+    bar.querySelector('span').textContent = (this.pg[key] + 1) + ' / ' + pages.length;
+  },
+  // al cambiar el tamaño de pantalla se recalculan las páginas visibles
+  repage() {
+    for (const [k, b] of Object.entries(this.pagers || {})) if (b.isConnected && b.offsetParent) this.pager(b, k);
+  },
   closeModals() { $$('.modal.open').forEach(m => m.classList.remove('open')); },
   // ---------------- PARTIDA ----------------
   async start(mapIdx, diffKey, modeKey = 'standard', snap) {
@@ -519,7 +614,7 @@ export const UI = {
     this.startRound0 = snap ? (snap.startRound0 ?? this.game.mode.startRound ?? 0) : this.game.round;
     this.game.startRound0 = this.startRound0;
     this.applySettings();
-    this.world.setMap(map, Save.data.settings.quality === 'low' ? 1.1 : 1.6);
+    this.world.setMap(map, this.quality() === 'low' ? 1.1 : 1.6);
     this.fit();
     if (!this.game.mode.apoc) this.game.autoStart = !!Save.data.settings.autoStart;
     this.selected = null; this.placing = null; this.paused = false; this.panelSig = ''; this.abilSig = null; this.acc = 0;
@@ -552,10 +647,22 @@ export const UI = {
   buildShop() {
     const box = $('#shop-list'); box.innerHTML = '';
     const g = this.game;
+    // pestañas por clase: la tienda nunca necesita scroll
+    const tabs = $('#shop-tabs'); tabs.innerHTML = '';
+    const hd = g.heroDef();
+    for (const id of ['hero', ...CLASS_ORDER]) {
+      const b = el('button', 'stab', id === 'hero' ? `<img src="${SPR.portrait(hd.evo[0])}" alt="">` : ic(CLS_IC[id]));
+      b.dataset.tab = id; b.style.setProperty('--c', id === 'hero' ? hd.col : CLASSES[id].col);
+      b.title = id === 'hero' ? 'Héroe' : CLASSES[id].n;
+      b.onpointerdown = ev => { ev.preventDefault(); this.shopTab = id; this.syncShopTab(); Sfx.play('click'); };
+      tabs.appendChild(b);
+    }
+    if (!this.shopTab) this.shopTab = 'basic';
     const mk = (key, D, hk) => {
       const water = key !== 'hero' && D.water;
       const allowed = g.allowed(key), locked = !g.unlocked(key);
       const c = el('div', 'card' + (key === 'hero' ? ' hero' : '') + (water ? ' water' : '') + (allowed ? '' : locked ? ' locked' : ' banned'));
+      c.dataset.tab = key === 'hero' ? 'hero' : TOWER_CLASS[key];
       if (key !== 'hero') c.style.setProperty('--cc', CLASSES[TOWER_CLASS[key]].col);
       c.dataset.key = key;
       if (key === 'hero') c.style.setProperty('--hc', D.col);
@@ -579,10 +686,17 @@ export const UI = {
     for (const cl of CLASS_ORDER) {
       const C = CLASSES[cl];
       const h = el('div', 'shop-head', `<span>${ic(CLS_IC[cl])}</span><b class="ol-s">${C.n}</b>`); h.style.setProperty('--c', C.col);
-      box.appendChild(h);
+      h.dataset.tab = cl; box.appendChild(h);
       TOWER_ORDER.forEach((k, i) => { if (TOWER_CLASS[k] === cl) mk(k, TOWERS[k], SHOP_KEYS[i]); });
     }
+    this.syncShopTab();
     this.updateShop();
+  },
+  syncShopTab() {
+    const tab = this.shopTab;
+    $$('#shop-tabs .stab').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+    $$('#shop-list > *').forEach(c => c.classList.toggle('off', c.dataset.tab !== tab));
+    $('#shop-list').style.setProperty('--c', tab === 'hero' ? this.game.heroDef().col : CLASSES[tab].col);
   },
   buildPowers() {
     const tray = $('#pow-tray'); tray.innerHTML = '';
@@ -613,11 +727,12 @@ export const UI = {
     $$('#shop-list .card').forEach(c => {
       const key = c.dataset.key;
       const cost = g.costOf(key);
-      c.querySelector('[data-cost]').textContent = cost ? '₽' + fmt(cost) : '¡GRATIS!';
+      setTxt(c.querySelector('[data-cost]'), cost ? '₽' + fmt(cost) : '¡GRATIS!');
       const heroTaken = key === 'hero' && g.towers.some(t => t.hero);
       c.classList.toggle('poor', g.money < cost || heroTaken);
       c.classList.toggle('active', this.placing === key);
     });
+    $('#play').classList.toggle('placing', !!this.placing);
   },
   startPlace(key) {
     const g = this.game; if (!g || g.over || !g.allowed(key)) return;
@@ -625,6 +740,8 @@ export const UI = {
     if (g.money < g.costOf(key)) { Sfx.play('deny'); return; }
     if (this.placing === key) { this.placing = null; this.updateShop(); return; }
     this.placing = key; this.selected = null; this.renderPanel();
+    const tab = key === 'hero' ? 'hero' : TOWER_CLASS[key];
+    if (tab !== this.shopTab) { this.shopTab = tab; this.syncShopTab(); }
     this.placeCost = g.costOf(key);
     SPR.preload([(key === 'hero' ? g.heroDef() : TOWERS[key]).evo[0]]);
     this.updateShop();
@@ -693,7 +810,7 @@ export const UI = {
         }
         html += `<div class="upath" style="--pc:${PATH_COL[i]}"><div class="up-own" ${own ? `data-hold="${i},${tier - 1}"` : ''}><span class="uico${own ? ' upk' : ''}">${own ? upgradeIcon(t.key, i, tier - 1) : `<em>${i + 1}</em>`}</span><span class="pips">${pips}</span></div>${btn}</div>`;
       });
-      html += `<div class="up-desc" id="up-desc">${this.upDesc || `${ic('info')} Mantén pulsada una mejora para ver qué hace`}</div>`;
+      html += `<div class="up-desc${this.upDesc ? '' : ' empty'}" id="up-desc">${this.upDesc || `${ic('info')} Mantén pulsada una mejora para ver qué hace`}</div>`;
     }
     html += `<div class="stats" id="tstats"></div>`;
     html += g.mode.noSell ? `<div class="sell nosell"><span class="ol-s">No se puede vender en este modo</span></div>` : `<button class="sell" data-act="sell"><span class="ol">${ic('sell')} VENDER</span><b class="ol">₽${fmt(g.sellValue(t))}</b></button>`;
@@ -754,7 +871,7 @@ export const UI = {
   stageAfter(t, p) { const tiers = t.tiers.slice(); tiers[p]++; return this.game.stage({ ...t, tiers }); },
   panelLive() {
     const t = this.selected, g = this.game; if (!t) return;
-    const ps = $('#pops'); if (ps) ps.textContent = fmt(t.pops);
+    const ps = $('#pops'); if (ps) setTxt(ps, fmt(t.pops));
     const st = t.st, kind = g.def(t).kind;
     const parts = [];
     if (st.income) parts.push(['coin', 'Ingresos', '₽' + fmt(st.income * (1 + (st.incMul || 0))) + '/r']);
@@ -768,7 +885,8 @@ export const UI = {
       if (st.dtype) parts.push([DT_IC[st.dtype] || 'star', 'Tipo', DTYPE_NAMES[st.dtype]]);
       if (st.camo) parts.push(['eye', 'Camuflaje', 'Sí']);
     }
-    const box = $('#tstats'); if (box) box.innerHTML = parts.map(([i, a, b]) => `<span>${ic(i)}<i><small>${a}</small>${b}</i></span>`).join('');
+    const box = $('#tstats'), sig = parts.join('|');
+    if (box && box.dataset.sig !== sig) { box.dataset.sig = sig; box.innerHTML = parts.map(([i, a, b]) => `<span>${ic(i)}<i><small>${a}</small>${b}</i></span>`).join(''); }
   },
   panelAction(act, data) {
     const g = this.game, t = this.selected; if (!g || !t) return;
@@ -807,7 +925,8 @@ export const UI = {
       const gr = groups.get(b.dataset.k); if (!gr) continue;
       const best = gr.list.reduce((m, x) => (x.ab.cd < m.ab.cd ? x : m));
       const k = Math.max(0, best.ab.cd) / best.ab.def.cd;
-      b.querySelector('.cdm').style.background = `conic-gradient(rgba(10,14,30,.7) ${k * 360}deg, transparent 0)`;
+      const bg = `conic-gradient(rgba(10,14,30,.7) ${Math.round(k * 90) * 4}deg, transparent 0)`;
+      if (b.dataset.bg !== bg) { b.dataset.bg = bg; b.querySelector('.cdm').style.background = bg; }
       b.classList.toggle('ready', k <= 0);
     }
   },
@@ -820,11 +939,12 @@ export const UI = {
   // ---------------- HUD / EVENTOS ----------------
   updateHud() {
     const g = this.game; if (!g) return;
-    $('#lives').textContent = fmt(g.lives);
-    $('#money').textContent = fmt(g.money);
-    $('#round').textContent = `${Math.max(1, g.round)}/${g.freeplay ? '∞' : g.diff.rounds}`;
+    setTxt($('#lives'), fmt(g.lives));
+    setTxt($('#money'), fmt(g.money));
+    setTxt($('#round'), `${Math.max(1, g.round)}/${g.freeplay ? '∞' : g.diff.rounds}`);
     const r0 = g.mode.startRound || 0;
-    $('#rprog').style.width = Math.min(100, (g.round - r0) / Math.max(1, g.diff.rounds - r0) * 100) + '%';
+    const w = Math.min(100, (g.round - r0) / Math.max(1, g.diff.rounds - r0) * 100).toFixed(1) + '%', rp = $('#rprog');
+    if (rp.style.width !== w) rp.style.width = w;
     const go = $('#go');
     const state = !g.roundActive ? 'start' : g.speed > 1 ? 'fast' : 'normal';
     if (go.dataset.s !== state) {
@@ -918,7 +1038,7 @@ export const UI = {
   // ---------------- ENTRADA ----------------
   local(ev) {
     const r = $('#fx').getBoundingClientRect(), v = this.view;
-    const sx = (ev.clientX - r.left) / r.width * v.fw - v.ox, sy = (ev.clientY - r.top) / r.height * v.fh - v.oy;
+    const sx = (ev.clientX - r.left) / r.width * v.gw - v.ox, sy = (ev.clientY - r.top) / r.height * v.gh - v.oy;
     const inside = sx >= 0 && sy >= 0 && sx <= W && sy <= H;
     return { sx, sy, inside, x: sx, y: sy };
   },
@@ -959,13 +1079,16 @@ export const UI = {
     });
     cv.addEventListener('contextmenu', ev => { ev.preventDefault(); this.placing = null; this.select(null); this.updateShop(); });
     $('#panel').addEventListener('click', ev => { const b = ev.target.closest('[data-act]'); if (b) this.panelAction(b.dataset.act, b.dataset); });
-    this.bindHold($('#panel'), el2 => { const t = this.selected; if (!t || t.hero) return; const [p, i] = el2.dataset.hold.split(',').map(Number); this.upDesc = this.upText(t.key, p, i); const d = $('#up-desc'); if (d) d.innerHTML = this.upDesc; });
+    this.bindHold($('#panel'), el2 => { const t = this.selected; if (!t || t.hero) return; const [p, i] = el2.dataset.hold.split(',').map(Number); this.upDesc = this.upText(t.key, p, i); const d = $('#up-desc'); if (d) { d.innerHTML = this.upDesc; d.classList.remove('empty'); }
+      // en móvil la descripción flota sobre el mapa y se oculta sola
+      clearTimeout(this.descT); if (this.compact) this.descT = setTimeout(() => { this.upDesc = null; $('#up-desc')?.classList.add('empty'); }, 3200); });
+    $('#place-x').onclick = () => { this.placing = null; this.updateShop(); Sfx.play('click'); };
     $('#go').onclick = () => this.goPress();
     $('#auto').onchange = ev => { if (this.game) this.game.autoStart = ev.target.checked; };
     $('#pause').onclick = () => this.setPause(true);
     $('#pow-btn').onclick = () => { $('#pow-tray').classList.toggle('open'); Sfx.play('click'); };
     $('#resume').onclick = () => this.setPause(false);
-    $('#restart').onclick = () => { if (confirm('¿Reiniciar la partida desde el principio?')) { this.closeModals(); this.start(this.mapIdx, this.diffKey, this.game.modeKey); } };
+    $('#restart').onclick = () => this.ask('Reiniciar', 'La partida empezará otra vez desde la primera ronda.', 'Reiniciar').then(ok => { if (ok) { this.closeModals(); this.start(this.mapIdx, this.diffKey, this.game.modeKey); } });
     $('#quit').onclick = () => this.toMenu();
     $('#end-retry').onclick = () => { this.closeModals(); this.start(this.mapIdx, this.diffKey, this.game.modeKey); };
     $('#end-menu').onclick = () => this.showMenu();
@@ -1009,8 +1132,11 @@ export const UI = {
       while (this.acc >= step && n < 12) { g.update(step); this.acc -= step; n++; }
       if (n >= 12) this.acc = 0;
     }
+    this.perfTick(dt);
     if (this.world) this.world.render(t / 1000);
-    this.over.draw(g, this, dt);
+    // en pausa con un menú abierto el campo no cambia: no se redibuja
+    if (!(this.paused && this.drawnPaused)) this.over.draw(g, this, dt);
+    this.drawnPaused = this.paused && !!document.querySelector('.modal.open');
     const sh = this.over.shake;
     $('#world').style.transform = sh.x || sh.y ? `translate(${sh.x}px,${sh.y}px)` : '';
     this.hudTick = (this.hudTick || 0) + dt;

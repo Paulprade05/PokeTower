@@ -23,14 +23,15 @@ function glowSprite(col) {
 export class Overlay {
   constructor(canvas, world) {
     this.cv = canvas; this.ctx = canvas.getContext('2d'); this.world = world; this.rs = 1;
-    this.fw = W; this.fh = H; this.ox = 0; this.oy = 0;
+    this.fw = W; this.fh = H; this.ox = 0; this.oy = 0; this.z = 1;
     this.parts = []; this.trails = new WeakMap(); this.seenFx = new WeakSet();
     this.shakeA = 0; this.shake = { x: 0, y: 0 };
     this.opts = { fx: 'high', dmgNums: true, shake: true };
   }
-  resize(rs, fw = this.fw, fh = this.fh) {
-    this.rs = rs; this.fw = fw; this.fh = fh; this.ox = (fw - W) / 2; this.oy = (fh - H) / 2;
-    this.cv.width = Math.round(fw * rs); this.cv.height = Math.round(fh * rs);
+  // fw/fh/ox/oy en unidades de juego; z = px lógicos por unidad de juego
+  resize(rs, fw = this.fw, fh = this.fh, z = this.z, ox = (fw - W) / 2, oy = (fh - H) / 2) {
+    this.rs = rs; this.fw = fw; this.fh = fh; this.z = z; this.ox = ox; this.oy = oy;
+    this.cv.width = Math.round(fw * z * rs); this.cv.height = Math.round(fh * z * rs);
   }
   P(x, y, h = 0) { return this.world.project(x, y, h); }
   addShake(a) { if (this.opts.shake) this.shakeA = Math.min(14, this.shakeA + a); }
@@ -129,7 +130,8 @@ export class Overlay {
     const c = this.ctx;
     this.consume(g);
     this.tick(dt);
-    c.setTransform(this.rs, 0, 0, this.rs, (this.ox + this.shake.x) * this.rs, (this.oy + this.shake.y) * this.rs);
+    const k = this.rs * this.z;
+    c.setTransform(k, 0, 0, k, (this.ox + this.shake.x) * k, (this.oy + this.shake.y) * k);
     c.clearRect(-this.ox - 20, -this.oy - 20, this.fw + 40, this.fh + 40);
     c.imageSmoothingEnabled = false;
     const T = performance.now() / 1000;
@@ -224,7 +226,7 @@ export class Overlay {
   }
   enemy(c, g, e, T) {
     const E = ENEMIES[e.t];
-    if (e.x < -this.ox - 60 || e.x > W + this.ox + 60 || e.y < -this.oy - 60 || e.y > H + this.oy + 60) return;
+    if (e.x < -this.ox - 60 || e.x > this.fw - this.ox + 60 || e.y < -this.oy - 60 || e.y > this.fh - this.oy + 60) return;
     const p = this.P(e.x, e.y);
     const sc = 1.6 * E.sc * p.s;
     // entrada suave

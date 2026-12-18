@@ -8,12 +8,12 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: #070a14; overflow: hidden; color: var(--ink); user-select: none; -webkit-user-select: none; touch-action: none; overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
-img { -webkit-user-drag: none; }
+img { -webkit-user-drag: none; -webkit-touch-callout: none; }
 button { font: inherit; cursor: pointer; border: 0; color: inherit; background: none; padding: 0; }
 button:disabled { cursor: default; }
 kbd { font: 600 10px/1 Fredoka, system-ui; background: rgba(0,0,0,.28); color: #fff; border-radius: 4px; padding: 2px 4px; }
 .hidden { display: none !important; }
-.scroll { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--gold) transparent; }
+.scroll { overflow: hidden; }
 
 /* texto con contorno cartoon */
 .ol { font-family: 'Lilita One', Fredoka, system-ui; color: #fff; letter-spacing: .5px;
@@ -353,8 +353,10 @@ kbd { font: 600 10px/1 Fredoka, system-ui; background: rgba(0,0,0,.28); color: #
 @keyframes ban { 0% { opacity: 0; transform: translateX(-50%) scale(.6); } 12% { opacity: 1; transform: translateX(-50%) scale(1.08); } 20% { transform: translateX(-50%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateX(-50%) translateY(-14px); } }
 
 /* modales */
-.modal { position: absolute; inset: 0; background: rgba(6,10,24,.62); display: none; align-items: center; justify-content: center; z-index: 50; backdrop-filter: blur(4px); }
+.modal { position: absolute; inset: 0; background: rgba(6,10,24,.62); display: none; align-items: center; justify-content: center; z-index: 50; }
 .modal.open { display: flex; }
+#ask { z-index: 70; } #ask .box { width: 380px; } #ask p { margin: 6px 0 16px; font-weight: 600; }
+.ask-btns { display: flex; gap: 10px; } .ask-btns .chunky { flex: 1; margin: 0; }
 .box { background: var(--paper); border-radius: 22px; padding: 20px 24px 22px; width: 400px; text-align: center; border: 6px solid var(--ink); box-shadow: 0 8px 0 var(--ink); animation: pop .25s cubic-bezier(.3,1.5,.6,1); max-height: calc(100vh / var(--ui-s, 1) - 30px); overflow-y: auto; }
 .box.wide { width: 680px; text-align: left; }
 .box.wide2 { width: 720px; }
@@ -629,3 +631,299 @@ kbd { font: 600 10px/1 Fredoka, system-ui; background: rgba(0,0,0,.28); color: #
 .tnode em { left: 0 !important; right: 0; display: flex; justify-content: center; align-items: center; gap: 2px; }
 .td-desc { margin: 0 0 10px; }
 @media (pointer: coarse) { .ibtn { width: 42px; height: 42px; font-size: 36px; } }
+
+/* ===== v5: tienda por pestañas (sin scroll) ===== */
+#shop-tabs { flex: none; display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; padding: 8px 8px 0; }
+.stab { height: 42px; border-radius: 12px 12px 6px 6px; display: grid; place-items: center; font-size: 24px; padding: 0; overflow: hidden;
+  background: linear-gradient(color-mix(in srgb, var(--c) 70%, #fff), var(--c)); border: 3px solid var(--ink); box-shadow: inset 0 -4px 0 rgba(0,0,0,.2); filter: saturate(.45) brightness(.8); transition: transform .1s, filter .1s; }
+.stab img { width: 34px; height: 34px; image-rendering: pixelated; }
+.stab.on { filter: none; transform: translateY(2px) scale(1.06); box-shadow: inset 0 -4px 0 rgba(0,0,0,.2), 0 0 0 2px #fff; }
+#shop-list { overflow: hidden !important; margin-top: 6px !important; background: linear-gradient(color-mix(in srgb, var(--c, #2c4a92) 40%, #1d3470), #1d3470) !important; }
+#shop-list > .off { display: none !important; }
+.card .lockv { display: flex; flex-direction: column; align-items: center; }
+#place-x { display: none; position: absolute; top: calc(70px + var(--it, 0px)); left: 50%; transform: translateX(-50%); z-index: 5; align-items: center; gap: 8px; padding: 6px 6px 6px 16px; border-radius: 999px;
+  background: rgba(10,16,36,.8); border: 3px solid var(--ink); font-size: 15px; color: #fff; white-space: nowrap; }
+#place-x i { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 700; background: var(--red); border: 2px solid #fff; }
+#play.placing #place-x { display: flex; }
+
+/* ===== v5: modo compacto (móvil en horizontal) — altura lógica 440, sin scroll ===== */
+.compact .round-btn { width: 44px; height: 44px; font-size: 20px; }
+/* HUD */
+.compact #hud { padding: calc(6px + var(--it, 0px)) calc(8px + var(--fr, 0px)) 6px calc(8px + var(--fl, 0px)); }
+.compact .hud-left { gap: 4px; }
+.compact .chip { font-size: 19px; min-width: 96px; padding: 1px 12px 1px 4px; gap: 6px; border-width: 2px; backdrop-filter: none; }
+.compact .ico { width: 24px; height: 24px; border-width: 2px; }
+.compact .ico.heart::before { font-size: 22px; }
+.compact .ico.coin { font-size: 13px; }
+.compact .round-plate { padding: 3px 10px 5px; border-radius: 12px; border-width: 2px; backdrop-filter: none; }
+.compact .round-plate span { font-size: 22px; }
+.compact .round-plate small { font-size: 10px; }
+.compact .gear { width: 42px; height: 42px; font-size: 20px; }
+/* ronda, poderes, habilidades */
+.compact #go-wrap { right: calc(8px + var(--fr, 0px)); bottom: calc(6px + var(--ib, 0px)); gap: 6px; }
+.compact .go { width: 70px; height: 70px; border-width: 4px; }
+.compact .go .go-ico { width: 36px; height: 36px; margin: -18px; font-size: 17px; border-width: 3px; }
+.compact .auto { font-size: 13px; padding: 5px 9px; }
+.compact .auto input { width: 18px; height: 18px; }
+.compact #pow-wrap { left: calc(8px + var(--fl, 0px)); bottom: calc(6px + var(--ib, 0px)); }
+.compact .pow { width: 52px; height: 52px; font-size: 22px; }
+.compact .pw { width: 62px; height: 66px; }
+.compact #abils { bottom: calc(6px + var(--ib, 0px)); gap: 6px; }
+.compact .abil { width: 56px; height: 56px; border-width: 3px; border-radius: 13px; }
+.compact .abil img { width: 38px; height: 38px; }
+.compact .abil span { font-size: 8.5px; }
+.compact #toasts { top: calc(6px + var(--it, 0px)); }
+.compact .toast { width: 270px; padding: 6px; border-width: 3px; }
+.compact .toast img { width: 38px; height: 38px; }
+.compact .toast b { font-size: 14px; } .compact .toast p { font-size: 11px; }
+.compact #banner { top: 150px; font-size: 26px; }
+.compact #place-x { top: calc(58px + var(--it, 0px)); font-size: 13px; }
+/* tienda */
+.compact .dex-top { display: none; }
+.compact #shop { border-left-width: 4px; }
+.compact #shop-tabs { gap: 4px; padding: calc(6px + var(--it, 0px)) 6px 0; }
+.compact .stab { height: 40px; font-size: 22px; border-width: 2px; }
+.compact .stab img { width: 32px; height: 32px; }
+.compact #shop-list { flex: 1; margin: 5px 6px 6px !important; padding: 6px; gap: 6px; border-width: 3px; grid-auto-rows: min-content; }
+.compact .shop-head { display: none; }
+.compact .card { padding: 4px 3px 3px; border-width: 2px; border-radius: 10px; }
+.compact .card .pic { width: 52px; height: 52px; border-radius: 8px; }
+.compact .card .cn { font-size: 10.5px; }
+.compact .card .cc { font-size: 14px; }
+.compact .card .ban { top: 14px; font-size: 20px; }
+.compact .card.hero { flex-direction: column; grid-column: 1 / -1; padding: 8px; }
+.compact .card.hero .pic { width: 80px; height: 80px; }
+.compact .card.hero .cn { font-size: 15px; }
+.compact .card.hero .cc { margin: 0; font-size: 17px; }
+.compact #tip { right: calc(var(--shw, 196px) + 8px); width: 230px; font-size: 12px; padding: 8px 10px; border-width: 3px; }
+.compact #tip b { font-size: 17px; }
+.compact #tip .evo img { width: 32px; height: 32px; }
+.compact #play.left-shop #tip { left: calc(var(--shw, 196px) + 8px); right: auto; }
+/* panel de mejoras: ocupa la columna de la tienda, a toda altura */
+.compact #panel { position: fixed; top: 0; bottom: 0; right: 0; left: auto; width: var(--shw); max-height: none; overflow: visible; border-radius: 0; border-width: 0 0 0 4px; box-shadow: none;
+  padding: var(--it, 0px) var(--shr, 0px) var(--ib, 0px) 0; display: flex; flex-direction: column; transform: translateX(105%); }
+.compact #panel.right { right: 0; left: auto; transform: translateX(105%); }
+.compact #panel.open { transform: none; }
+.compact #play.left-shop #panel { right: auto; left: 0; border-width: 0 4px 0 0; padding: var(--it, 0px) 0 var(--ib, 0px) var(--shl, 0px); transform: translateX(-105%); }
+.compact #play.left-shop #panel.open { transform: none; }
+.compact .ph { padding: 6px; gap: 6px; border-bottom-width: 3px; }
+.compact .ph-pic { width: 46px; height: 46px; border-width: 3px; border-radius: 10px; }
+.compact .ph-txt b { font-size: 17px; }
+.compact .ph-txt small { font-size: 10px; }
+.compact .pchip { font-size: 9.5px; padding: 0 5px 0 2px; }
+.compact .pchip .ic { font-size: 11px; }
+.compact .ibtn { width: 30px; height: 30px; font-size: 27px; }
+.compact .targ { margin: 5px 6px 2px; padding: 2px; border-width: 2px; }
+.compact .targ button { width: 38px; height: 30px; }
+.compact .targ span { font-size: 14px; }
+.compact .upath { grid-template-columns: 40px 1fr; gap: 4px; margin: 5px 6px 0; }
+.compact .up-own { padding: 3px 2px; gap: 3px; border-width: 2px; border-radius: 10px; }
+.compact .up-own .uico { width: 28px; height: 28px; }
+.compact .up-own em { font-size: 14px; }
+.compact .pips { gap: 1px; } .compact .pips i { height: 6px; border-width: 1px; border-radius: 2px; }
+.compact .up2 { min-height: 52px; gap: 4px; padding: 3px 5px 3px 3px; border-width: 2px; border-radius: 11px; }
+.compact .up2 .uico { width: 34px; height: 34px; }
+.compact .up2 .ut small { font-size: 8px; }
+.compact .up2 .ut b { font-size: 12px; }
+.compact .up2 .cost { font-size: 13px; padding: 1px 4px; border-radius: 7px; }
+.compact .up2 .cost.lk { font-size: 15px; } .compact .up2 .cost.lk small { font-size: 8.5px; }
+.compact .up2 .evo-pic { width: 24px; height: 24px; top: -6px; right: 38px; }
+.compact .up-desc { position: absolute; right: calc(100% + 8px); bottom: calc(100px + var(--ib, 0px)); width: 270px; margin: 0; padding: 8px 10px; min-height: 0; border: 3px solid var(--ink); border-radius: 14px; background: var(--paper); box-shadow: 0 4px 0 var(--ink); font-size: 12px; z-index: 6; pointer-events: none; }
+.compact #play.left-shop .up-desc { right: auto; left: calc(100% + 8px); }
+.compact .up-desc.empty { display: none; }
+.compact .stats { margin: 6px 6px 0; gap: 3px; grid-template-columns: repeat(3, 1fr) !important; flex: 1; min-height: 0; overflow: hidden; align-content: start; }
+.compact .stats span { padding: 2px 4px; font-size: 11px; border-radius: 6px; gap: 4px; }
+.compact .stats span .ic { font-size: 15px; }
+.compact .stats small { font-size: 8px; }
+.compact .sell { width: auto; margin: 6px; padding: 6px 10px; font-size: 16px; border-width: 3px; border-radius: 12px; flex: none; margin-top: auto; }
+.compact .hero-box { margin: 4px 6px 0; flex: 1; min-height: 0; overflow: hidden; }
+.compact .hero-box p { font-size: 11px; margin: 4px 0; }
+.compact .hero-box ul { max-height: none; overflow: hidden; font-size: 10.5px; }
+/* modales */
+.compact .box { max-height: calc(100% - 16px); overflow: hidden; padding: 12px 16px 14px; border-width: 4px; border-radius: 18px; }
+.compact .box h3 { font-size: 28px; margin-bottom: 4px; }
+
+/* ===== v5: paginador (sustituye al scroll) ===== */
+.pg-off { display: none !important; }
+.pager { position: relative; flex: none; display: flex; justify-content: center; align-items: center; gap: 14px; margin-top: 6px; }
+.pager span { min-width: 54px; text-align: center; font-size: 16px; color: #fff; }
+.pg-b { width: 46px; height: 34px; border-radius: 12px; font-size: 15px; color: var(--ink); background: linear-gradient(#ffe06a, #f2a91c); border: 3px solid var(--ink); box-shadow: inset 0 -3px 0 rgba(0,0,0,.2), 0 3px 0 var(--ink); }
+.pg-b:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.box .pager span { color: var(--ink); text-shadow: none; }
+#power-list { flex: 1; min-height: 0; align-content: start; overflow: hidden; }
+#maps, #hero-list, #tower-grid, #tower-detail, .hd-levels { overflow: hidden; }
+#hero-list { position: relative; }
+.hd-levels { position: relative; min-height: 0; }
+#dex .box, #help .box { display: flex; flex-direction: column; height: calc(100% - 40px); max-height: 600px; }
+#dex-list, #help .help { position: relative; flex: 1; min-height: 0; overflow: hidden; align-content: start; }
+.kmap { scrollbar-width: none; touch-action: none; } .kmap::-webkit-scrollbar { display: none; }
+#shop-list::-webkit-scrollbar { display: none; }
+
+/* ===== v5: menús en modo compacto ===== */
+.compact .topbar { top: calc(8px + var(--it, 0px)); }
+.compact .player { padding: 3px 12px 3px 3px; gap: 8px; }
+.compact .plv { width: 40px; height: 40px; font-size: 20px; }
+.compact .pinfo { min-width: 120px; } .compact .pinfo b { font-size: 14px; }
+.compact .coins { font-size: 20px; padding: 3px 12px 3px 8px; }
+.compact .logo { top: 34px; }
+.compact .logo-ball { width: 54px; height: 54px; border-width: 4px; margin-bottom: -10px; }
+.compact .logo-ball::after { width: 14px; height: 14px; margin: -11px; border-width: 4px; }
+.compact .logo h1 { font-size: 64px; }
+.compact .logo p { font-size: 16px; margin-top: 4px; }
+.compact .menu-main { top: 178px; width: 300px; display: flex; flex-direction: column; gap: 6px; }
+.compact .menu-main .chunky { margin: 0; }
+.compact .big-play { min-height: 62px; font-size: 34px; }
+.compact #btn-continue { min-height: 46px; font-size: 18px; }
+.compact .menu-tiles { bottom: calc(10px + var(--ib, 0px)); gap: 8px; }
+.compact .tile { width: 92px; height: 82px; border-radius: 16px; gap: 3px; border-width: 3px; }
+.compact .tile-pic { width: 44px; height: 44px; font-size: 22px; border-radius: 11px; }
+.compact .tile b { font-size: 12px; }
+.compact #menu footer { display: none; }
+.compact .sub { padding: calc(8px + var(--it, 0px)) calc(14px + var(--ir, 0px)) calc(6px + var(--ib, 0px)) calc(14px + var(--il, 0px)) !important; }
+.compact .subbar { gap: 10px; }
+.compact .subbar h2 { font-size: 26px; }
+.compact .subbar .round-btn { width: 40px; height: 40px; }
+.compact .tab { padding: 6px 10px; font-size: 13px; }
+.compact .sub-hint { display: none; }
+.compact .pager { margin-top: 4px; } .compact .pg-b { height: 30px; }
+/* mapas */
+.compact #maps { margin-top: 8px; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 2px 4px 6px; grid-auto-rows: 150px; }
+.compact .map-card { height: auto; border-width: 4px; border-radius: 16px; box-shadow: 0 5px 0 var(--ink); }
+.compact .map-name { font-size: 18px; }
+.compact .map-foot { padding: 20px 8px 6px; }
+.compact .lvl, .compact .pill { font-size: 9.5px; padding: 2px 6px; }
+.compact .medal { width: 11px; height: 11px; border-width: 2px; }
+/* héroes */
+.compact .heroes-wrap { margin-top: 8px; gap: 12px; }
+.compact #hero-list { width: 230px; gap: 6px; }
+.compact .hcard { padding: 4px 8px 4px 4px; border-width: 3px; border-radius: 13px; }
+.compact .hcard img { width: 42px; height: 42px; }
+.compact .hcard b { font-size: 16px; } .compact .hcard small { font-size: 10.5px; }
+.compact #hero-detail { gap: 8px; }
+.compact .hd-top { padding: 8px; gap: 8px; border-width: 4px; border-radius: 18px; }
+.compact #hero-cv { width: 150px; height: 133px; }
+.compact .hd-info h3 { font-size: 28px; }
+.compact .hd-info p { font-size: 12px; margin: 4px 0; }
+.compact .hd-evo img { width: 38px; height: 38px; }
+.compact .hd-stats span { font-size: 12px; padding: 2px 6px; }
+.compact .hd-info .chunky { min-height: 40px; font-size: 18px; margin-top: 6px; }
+.compact .hd-levels { flex: 1; gap: 4px; padding: 0 2px; }
+.compact .hl { padding: 3px 6px; font-size: 11px; }
+.compact .hl b { width: 22px; height: 22px; font-size: 11px; }
+/* poderes */
+.compact #power-list { margin-top: 8px; gap: 10px; grid-template-columns: repeat(3, 1fr); }
+.compact .pcard { padding: 8px 10px; border-width: 4px; border-radius: 16px; flex-direction: row; flex-wrap: wrap; text-align: left; gap: 0 8px; }
+.compact .picon { width: 46px; height: 46px; font-size: 24px; border-width: 3px; }
+.compact .pcard b { font-size: 16px; margin: 0; align-self: center; flex: 1; }
+.compact .pcard p { width: 100%; font-size: 11px; min-height: 0; text-align: left; }
+.compact .pcard .chunky { width: auto; flex: 1; min-height: 36px; font-size: 14px; }
+/* Mis Pokémon */
+.compact .towers-wrap { margin-top: 8px; gap: 10px; }
+.compact #tower-grid { width: 38%; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; }
+.compact .tg-head { display: none; }
+/* modales */
+.compact .modal .box { max-height: calc(100% - 12px); }
+.compact .box.wide, .compact .box.wide2 { width: min(860px, calc(100% - 24px)); }
+.compact #dex .box, .compact #help .box { height: calc(100% - 12px); }
+.compact .help li { font-size: 12.5px; margin-bottom: 4px; line-height: 1.3; }
+.compact #dex-list { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.compact .dex-row { padding: 4px; border-width: 2px; }
+.compact .dex-row img { width: 38px; height: 38px; }
+.compact .dex-row b { font-size: 13px; } .compact .dex-row p { font-size: 10.5px; }
+.compact .box > .chunky { min-height: 42px; font-size: 18px; margin-top: 6px; }
+.compact #pausem .box .chunky { min-height: 46px; margin: 5px 0; }
+.compact .set-list { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.compact #settings .box { width: min(760px, calc(100% - 24px)); }
+.compact .set { padding: 6px 10px !important; font-size: 13px; }
+/* dificultad y modo (compacto) */
+.compact #diff h3 { font-size: 24px; margin-bottom: 2px; }
+.compact .diff-tabs { gap: 8px; }
+.compact .dtab { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 8px; align-items: center; justify-items: start; padding: 5px 8px; border-width: 3px; border-radius: 13px; text-align: left; }
+.compact .dtab .dico { grid-row: 1 / 3; width: 38px; height: 38px; font-size: 24px; }
+.compact .dtab b { font-size: 17px; }
+.compact .dtab small { font-size: 10px; }
+.compact .dmeds { position: absolute; right: 7px; top: 7px; margin: 0; }
+.compact .dmeds i { width: 8px; height: 8px; }
+.compact .dtab.on { transform: translateY(-2px); outline-offset: -7px; outline-width: 3px; }
+.compact .mode-list { gap: 8px; margin: 10px 0 8px; }
+.compact .mode { width: 106px; padding: 6px 4px 5px; border-width: 3px; border-radius: 14px; gap: 2px; }
+.compact .mode .mico { width: 40px; height: 40px; font-size: 25px; }
+.compact .mode b { font-size: 12.5px; }
+.compact .mode small { font-size: 10.5px; gap: 6px; }
+.compact .mode .mwon { font-size: 22px; }
+.compact .mode-desc { padding: 5px 10px; margin-bottom: 8px; border-width: 2px; }
+.compact .mode-desc .mico.sm { width: 32px; height: 32px; font-size: 20px; }
+.compact .mode-desc b { font-size: 14px; } .compact .mode-desc p { font-size: 11.5px; }
+.compact .hero-pick { padding: 3px 10px 3px 3px; border-width: 3px; }
+.compact .hero-pick img { width: 38px; height: 38px; }
+.compact .hero-pick b { font-size: 15px; }
+.compact .diff-btns .chunky { width: 110px; min-height: 42px; font-size: 15px; }
+.compact .diff-btns #diff-go { width: 160px; min-height: 48px; font-size: 22px; }
+/* columnas con paginador debajo */
+.lcol { display: flex; flex-direction: column; min-height: 0; flex: none; }
+.lcol > .scroll { flex: 1; min-height: 0; width: auto !important; }
+.hl-col { width: 290px; } .tg-col { width: 46%; }
+.tnode .uico { display: grid; }
+.compact .hl-col { width: 230px; } .compact .tg-col { width: 38%; }
+/* detalle de Mis Pokémon (compacto) */
+.compact .td-top { gap: 10px; padding: 6px 10px; border-width: 3px; border-radius: 14px; }
+.compact .td-top img { width: 50px; height: 50px; border-radius: 10px; }
+.compact .td-top h3 { font-size: 20px; }
+.compact .td-top p { font-size: 10.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.compact .td-xp { padding: 3px 8px; border-width: 2px; } .compact .td-xp small { font-size: 9px; } .compact .td-xp b { font-size: 20px; }
+.compact .td-hint { display: none; }
+.compact .td-lock { margin: 4px 0 0; padding: 4px 8px; font-size: 11.5px; }
+.compact .td-path { margin: 4px 0 0; }
+.compact .td-path .pn { font-size: 13px; }
+.compact .td-nodes { gap: 4px; margin-top: 2px; }
+.compact .tnode { min-height: 0 !important; padding: 3px 2px 14px !important; border-width: 2px; border-radius: 9px; }
+.compact .tnode small { display: none; }
+.compact .tnode .uico { width: 26px; height: 26px; }
+.compact .tnode b { font-size: 9.5px; }
+.compact .tnode em { font-size: 9px; bottom: 1px; left: 0; right: 0; text-align: center; }
+/* héroes (compacto) */
+.compact .hd-top { flex: none; }
+.compact #hero-cv { width: 120px; height: 106px; }
+.compact .hd-info p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.compact .hd-evo small { font-size: 9px; }
+.compact .hd-stats { margin-top: 4px; }
+/* ficha Pokédex (compacto) */
+.compact .tinfo-box { width: min(860px, calc(100% - 20px)) !important; padding: 8px 12px 10px; }
+.compact .tinfo-box > .chunky { width: 180px; min-height: 36px; margin-top: 6px; font-size: 16px; }
+.compact .dx-top { padding: 4px 10px; gap: 10px; border-width: 3px; border-radius: 14px; }
+.compact .dx-evos img { width: 40px; height: 40px; border-radius: 10px; }
+.compact .dx-evos small { font-size: 9px; }
+.compact .dx-evos em { font-size: 8.5px; }
+.compact .dx-txt h3 { font-size: 20px; }
+.compact .dx-txt p { font-size: 11px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.compact .dx-stats { margin: 5px 0; gap: 4px; }
+.compact .dx-stats span { padding: 2px 8px 2px 4px; gap: 4px; }
+.compact .dx-stats .ic { font-size: 16px; } .compact .dx-stats small { font-size: 8.5px; } .compact .dx-stats b { font-size: 12px; }
+.compact .dx-grid { gap: 4px; }
+.compact .dx-row { grid-template-columns: 70px repeat(5, 1fr); gap: 4px; }
+.compact .dx-pn { font-size: 12px; border-width: 2px; border-radius: 10px; }
+.compact .dx-t { padding: 3px 2px; gap: 1px; border-width: 2px; border-radius: 10px; box-shadow: 0 2px 0 var(--ink); }
+.compact .dx-t > small { font-size: 10px; top: 1px; left: 4px; }
+.compact .dx-t .uico { width: 30px; height: 30px; }
+.compact .dx-t b { font-size: 9.5px; } .compact .dx-t em { font-size: 9px; }
+.compact .dx-evo { width: 22px; height: 22px; top: -6px; right: -5px; }
+.compact .dx-desc { margin-top: 5px; min-height: 34px; font-size: 11px; padding: 4px 8px; }
+/* panel de mejoras en PC: columna lateral a toda altura sobre la tienda (sin scroll) */
+#stage:not(.compact) #panel { position: fixed; top: 0; bottom: 0; right: 0; left: auto; width: var(--shw); max-height: none; overflow: visible; border-radius: 0; border-width: 0 0 0 5px; box-shadow: none;
+  padding: var(--it, 0px) var(--shr, 0px) var(--ib, 0px) 0; display: flex; flex-direction: column; transform: translateX(105%); }
+#stage:not(.compact) #panel.open { transform: none; }
+#stage:not(.compact) #play.left-shop #panel { right: auto; left: 0; border-width: 0 5px 0 0; padding: var(--it, 0px) 0 var(--ib, 0px) var(--shl, 0px); transform: translateX(-105%); }
+#stage:not(.compact) #play.left-shop #panel.open { transform: none; }
+#stage:not(.compact) #panel .stats { flex: none; }
+#stage:not(.compact) #panel .sell { margin-top: auto; flex: none; }
+#stage:not(.compact) .hero-box { flex: 1; min-height: 0; overflow: hidden; }
+#stage:not(.compact) .hero-box ul { max-height: none; overflow: hidden; }
+#stage:not(.compact) .ph { padding: 8px; gap: 8px; }
+#stage:not(.compact) .ph-pic { width: 54px; height: 54px; }
+#stage:not(.compact) .ph-txt b { font-size: 20px; }
+#stage:not(.compact) .upath { grid-template-columns: 48px 1fr; margin: 6px 8px 0; gap: 5px; }
+#stage:not(.compact) .up-own .uico { width: 30px; height: 30px; }
+#stage:not(.compact) .up2 .ut b { font-size: 13px; }
+#stage:not(.compact) .targ { margin: 6px 8px 2px; }
+.td-hint { display: none; }
+.compact .stats span { flex-direction: column; align-items: flex-start !important; gap: 0 !important; } .compact .stats span .ic { display: none; }
