@@ -9,6 +9,13 @@ const TRAIL = new Set(['feather', 'psy', 'spark', 'dragon', 'fire', 'aura', 'sha
 // color de chispas según el tipo de daño
 const HIT_COL = { sharp: ['#ffffff', '#ffe9b0'], explosive: ['#ffb347', '#ff6a2a'], cold: ['#bff3ff', '#ffffff'], magic: ['#ff7ad9', '#c08aff'], energy: ['#fff36b', '#ffffff'], normal: ['#ffffff', '#ffd84a'] };
 
+// filtro de umbral de transparencia para la capa píxel (si el navegador admite filtros en canvas)
+const PX_FILTER = typeof document !== 'undefined' && 'filter' in CanvasRenderingContext2D.prototype && (() => {
+  const d = document.createElement('div');
+  d.innerHTML = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="px-alpha" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncA type="discrete" tableValues="0 .2 .45 .7 1"/></feComponentTransfer></filter></svg>';
+  document.body.appendChild(d.firstChild); return true;
+})();
+
 // sprite de brillo radial cacheado por color
 const glowCache = {};
 function glowSprite(col) {
@@ -23,6 +30,8 @@ function glowSprite(col) {
 export class Overlay {
   constructor(canvas, world) {
     this.cv = canvas; this.ctx = canvas.getContext('2d'); this.world = world; this.rs = 1;
+    // estilo píxel: suelo, alcance y efectos se dibujan en una capa a la misma resolución que el mapa 3D
+    this.lo = document.createElement('canvas'); this.lc = this.lo.getContext('2d'); this.px = 0.5; this.cur = this.ctx; this.crisp = true;
     this.fw = W; this.fh = H; this.ox = 0; this.oy = 0; this.z = 1;
     this.parts = []; this.trails = new WeakMap(); this.seenFx = new WeakSet();
     this.shakeA = 0; this.shake = { x: 0, y: 0 };
@@ -32,17 +41,39 @@ export class Overlay {
   resize(rs, fw = this.fw, fh = this.fh, z = this.z, ox = (fw - W) / 2, oy = (fh - H) / 2) {
     this.rs = rs; this.fw = fw; this.fh = fh; this.z = z; this.ox = ox; this.oy = oy;
     this.cv.width = Math.round(fw * z * rs); this.cv.height = Math.round(fh * z * rs);
+    this.lo.width = Math.max(1, Math.round(fw * this.px)); this.lo.height = Math.max(1, Math.round(fh * this.px));
+  }
+  // empieza a dibujar en la capa píxel (devuelve su contexto)
+  loBegin() {
+    const L = this.lc, k = this.px;
+    L.setTransform(1, 0, 0, 1, 0, 0); L.clearRect(0, 0, this.lo.width, this.lo.height);
+    L.setTransform(k, 0, 0, k, (this.ox + this.shake.x) * k, (this.oy + this.shake.y) * k);
+    L.imageSmoothingEnabled = false; this.cur = L;
+    return L;
+  }
+  // vuelca la capa píxel ampliada sin suavizar sobre el lienzo principal
+  loFlush() {
+    // bordes duros: la transparencia del suavizado se reduce a pocos niveles con un filtro SVG (GPU)
+    let src = this.lo;
+    if (this.crisp && PX_FILTER) {
+      const l2 = this.lo2 || (this.lo2 = document.createElement('canvas'));
+      if (l2.width !== this.lo.width || l2.height !== this.lo.height) { l2.width = this.lo.width; l2.height = this.lo.height; }
+      const x = l2.getContext('2d'); x.clearRect(0, 0, l2.width, l2.height); x.filter = 'url(#px-alpha)'; x.drawImage(this.lo, 0, 0); x.filter = 'none';
+      src = l2;
+    }
+    const c = this.ctx; c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false;
+    c.drawImage(src, 0, 0, this.cv.width, this.cv.height); c.restore(); this.cur = c;
   }
   P(x, y, h = 0) { return this.world.project(x, y, h); }
   addShake(a) { if (this.opts.shake) this.shakeA = Math.min(14, this.shakeA + a); }
   groundCircle(x, y, r, n = 48) {
-    const c = this.ctx; c.beginPath();
+    const c = this.cur; c.beginPath();
     for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2; const p = this.P(x + Math.cos(a) * r, y + Math.sin(a) * r); i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); }
     c.closePath();
   }
   groundEllipse(x, y, rx, ry) {
     const p = this.P(x, y), py = this.P(x, y + ry);
-    this.ctx.beginPath(); this.ctx.ellipse(p.x, p.y, rx * p.s, Math.max(0.5, Math.abs(py.y - p.y)), 0, 0, Math.PI * 2);
+    this.cur.beginPath(); this.cur.ellipse(p.x, p.y, rx * p.s, Math.max(0.5, Math.abs(py.y - p.y)), 0, 0, Math.PI * 2);
   }
   // ---------- partículas propias del render ----------
   spawn(n, x, y, o) {
@@ -105,8 +136,9 @@ export class Overlay {
     if (this.shakeA < 0.2) this.shakeA = 0;
     this.shake.x = (Math.random() - 0.5) * this.shakeA; this.shake.y = (Math.random() - 0.5) * this.shakeA;
   }
-  drawParts(c) {
+  drawParts(c, nums = false) {
     for (const p of this.parts) {
+      if ((p.kind === 'num') !== nums) continue;
       const k = p.life / p.max, q = this.P(p.x, p.y, p.h);
       c.globalAlpha = Math.min(1, k * 1.6);
       if (p.kind === 'num') {
@@ -135,6 +167,8 @@ export class Overlay {
     c.clearRect(-this.ox - 20, -this.oy - 20, this.fw + 40, this.fh + 40);
     c.imageSmoothingEnabled = false;
     const T = performance.now() / 1000;
+    // --- capa píxel: suelo ---
+    const L = this.loBegin();
     // púas en el camino
     for (const s of g.piles) {
       let px = s.x, py = s.y, h = 0;
@@ -144,9 +178,9 @@ export class Overlay {
         const a = i * 2.4, rr = i ? 5 : 0;
         const p = this.P(px + Math.cos(a) * rr, py + Math.sin(a) * rr, h);
         const k = p.s;
-        c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(p.x, p.y + 2, 4.5, 2, 0, 0, 7); c.fill();
-        c.fillStyle = s.mine ? '#e3584a' : '#5d6a60'; c.beginPath(); c.moveTo(p.x, p.y - 7 * k); c.lineTo(p.x + 4 * k, p.y + 2 * k); c.lineTo(p.x - 4 * k, p.y + 2 * k); c.fill();
-        c.fillStyle = '#c9d6cc'; c.fillRect(p.x - k, p.y - 5 * k, 2 * k, 3 * k);
+        L.fillStyle = 'rgba(0,0,0,.25)'; L.beginPath(); L.ellipse(p.x, p.y + 2, 4.5, 2, 0, 0, 7); L.fill();
+        L.fillStyle = s.mine ? '#e3584a' : '#5d6a60'; L.beginPath(); L.moveTo(p.x, p.y - 7 * k); L.lineTo(p.x + 4 * k, p.y + 2 * k); L.lineTo(p.x - 4 * k, p.y + 2 * k); L.fill();
+        L.fillStyle = '#c9d6cc'; L.fillRect(p.x - k, p.y - 5 * k, 2 * k, 3 * k);
       }
     }
     const sel = ui.selected;
@@ -157,10 +191,21 @@ export class Overlay {
     for (const t of g.towers) ents.push([t.y, 0, t]);
     for (const e of g.enemies) ents.push([e.y + (ENEMIES[e.t].blimp ? 5 : 0), 1, e]);
     ents.sort((a, b) => a[0] - b[0]);
+    for (const [, k, o] of ents) k ? this.enemyGround(L, o) : this.towerGround(L, g, o, T, o === sel);
+    this.loFlush();
+    // --- sprites nítidos ---
     for (const [, k, o] of ents) k ? this.enemy(c, g, o, T) : this.tower(c, g, o, T, o === sel);
-    for (const p of g.projs) this.proj(c, p);
-    for (const f of g.fx) this.effect(c, f, T);
-    this.drawParts(c);
+    // --- capa píxel: proyectiles, efectos y partículas ---
+    this.loBegin();
+    for (const p of g.projs) this.proj(L, p);
+    for (const f of g.fx) this.effect(L, f, T);
+    this.drawParts(L);
+    if (ui.placing && ui.mouse) {
+      const r = (ui.placing === 'hero' ? g.heroDef() : TOWERS[ui.placing]).base.range;
+      if (r < 9000) this.range(ui.mouse.x, ui.mouse.y, r, g.canPlace(ui.mouse.x, ui.mouse.y, null, ui.placing) && g.money >= ui.placeCost);
+    }
+    this.loFlush();
+    this.drawParts(c, true);
     c.font = '18px "Jersey 10", system-ui'; c.textAlign = 'center';
     for (const t of g.texts) {
       const p = this.P(t.x, t.y, 20);
@@ -173,8 +218,6 @@ export class Overlay {
       const { x, y } = ui.mouse;
       const ok = g.canPlace(x, y, null, ui.placing) && g.money >= ui.placeCost;
       const D = ui.placing === 'hero' ? g.heroDef() : TOWERS[ui.placing];
-      const r = D.base.range;
-      if (r < 9000) this.range(x, y, r, ok);
       const p = this.P(x, y);
       c.globalAlpha = 0.85;
       if (!SPR.draw(c, D.evo[0], 'idle', p.x, p.y, Math.PI / 2, T, 1.9 * p.s)) { c.fillStyle = '#fff'; c.beginPath(); c.arc(p.x, p.y - 8, 14, 0, 7); c.fill(); }
@@ -185,24 +228,30 @@ export class Overlay {
     }
   }
   range(x, y, r, ok, alpha = 1) {
-    const c = this.ctx;
+    const c = this.cur;
     c.globalAlpha = alpha;
     this.groundCircle(x, y, r);
-    c.fillStyle = ok ? 'rgba(255,255,255,.18)' : 'rgba(255,40,40,.22)'; c.fill();
-    c.strokeStyle = ok ? 'rgba(255,255,255,.85)' : 'rgba(255,70,70,.9)'; c.lineWidth = 2.5; c.setLineDash([8, 6]); c.stroke(); c.setLineDash([]);
+    c.fillStyle = ok ? 'rgba(255,255,255,.25)' : 'rgba(255,40,40,.3)'; c.fill();
+    c.strokeStyle = ok ? 'rgba(255,255,255,.9)' : 'rgba(255,70,70,.95)'; c.lineWidth = 1 / this.px; c.setLineDash([10, 8]); c.stroke(); c.setLineDash([]);
     c.globalAlpha = 1;
   }
-  tower(c, g, t, T, selected) {
-    const D = g.def(t), dex = g.dex(t);
+  // sombra, ondas y anillos bajo el Pokémon (capa píxel)
+  towerGround(c, g, t, T, selected) {
+    const D = g.def(t);
     const water = !t.hero && D.water;
     const maxT = t.hero ? 0 : Math.max(...t.tiers);
-    const p = this.P(t.x, t.y);
     if (water) {
       const k = (T * 0.8 + t.id * 0.3) % 1;
       this.groundEllipse(t.x, t.y + 2, 14 + k * 14, 14 + k * 14); c.strokeStyle = `rgba(255,255,255,${0.6 * (1 - k)})`; c.lineWidth = 2; c.stroke();
     } else { this.groundEllipse(t.x, t.y + 3, 16, 16); c.fillStyle = 'rgba(0,0,0,.3)'; c.fill(); }
     if (maxT >= 5 || (t.hero && t.level >= 20)) { this.groundEllipse(t.x, t.y + 3, 22, 22); c.strokeStyle = `rgba(255,215,64,${0.5 + Math.sin(T * 4) * 0.25})`; c.lineWidth = 4; c.stroke(); }
     if (selected) { this.groundEllipse(t.x, t.y + 3, 19, 19); c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.stroke(); }
+  }
+  tower(c, g, t, T, selected) {
+    const D = g.def(t), dex = g.dex(t);
+    const water = !t.hero && D.water;
+    const maxT = t.hero ? 0 : Math.max(...t.tiers);
+    const p = this.P(t.x, t.y);
     if (t.frenzyT > 0) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.6 + Math.sin(T * 12) * 0.2; c.drawImage(glowSprite('#ff6a28'), p.x - 34, p.y - 46, 68, 68); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
     const stg = g.stage(t);
     const sc = (1.9 + stg * 0.14 + (maxT >= 5 ? 0.15 : 0) + (t.hero ? 0.1 : 0)) * p.s;
@@ -224,6 +273,12 @@ export class Overlay {
       c.fillStyle = t.hero ? D.col : maxT >= 5 ? '#ffd84a' : '#fff'; c.fillText(label, p.x, p.y + 18 * p.s);
     }
   }
+  enemyGround(c, e) {
+    const E = ENEMIES[e.t];
+    if (e.x < -this.ox - 60 || e.x > this.fw - this.ox + 60 || e.y < -this.oy - 60 || e.y > this.fh - this.oy + 60) return;
+    this.groundEllipse(e.x, e.y + 2, 9 * E.sc, 9 * E.sc); c.fillStyle = 'rgba(0,0,0,.28)'; c.fill();
+    if (e.slowT > 0 && e.slowF < 1) { this.groundEllipse(e.x, e.y + 2, 12 * E.sc, 12 * E.sc); c.fillStyle = 'rgba(150,70,200,.5)'; c.fill(); }
+  }
   enemy(c, g, e, T) {
     const E = ENEMIES[e.t];
     if (e.x < -this.ox - 60 || e.x > this.fw - this.ox + 60 || e.y < -this.oy - 60 || e.y > this.fh - this.oy + 60) return;
@@ -231,8 +286,6 @@ export class Overlay {
     const sc = 1.6 * E.sc * p.s;
     // entrada suave
     const fade = Math.min(1, (g.time - (e.born || 0)) * 4);
-    this.groundEllipse(e.x, e.y + 2, 9 * E.sc, 9 * E.sc); c.fillStyle = 'rgba(0,0,0,.28)'; c.fill();
-    if (e.slowT > 0 && e.slowF < 1) { this.groundEllipse(e.x, e.y + 2, 12 * E.sc, 12 * E.sc); c.fillStyle = 'rgba(150,70,200,.5)'; c.fill(); }
     c.globalAlpha = (e.camo ? 0.45 : 1) * fade;
     const moving = e.stun <= 0 && e.frozen <= 0;
     const tt = moving ? T * (0.6 + E.spd * 0.25) + e.id * 0.13 : e.id * 0.13;
