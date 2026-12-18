@@ -1,9 +1,22 @@
 // ====== Mapa 3D (Three.js) en vista cenital: terreno, camino, agua, lava, puentes, decorado, luces y partículas ======
 import * as THREE from 'three';
-import { W, H, seededRand } from './data.js';
+import { W, H, seededRand, VIEW_MX as MX, VIEW_MY as MY } from './data.js';
 import { buildPath, distSeg, PATH_W } from './game.js';
 
 const HW = W / 2, HH = H / 2;
+// márgenes decorados alrededor del área jugable (pantallas más anchas/altas que 1000x640)
+
+// prolonga visualmente los caminos que entran/salen por el borde
+function extendPaths(paths, L = 420) {
+  const edge = ([x, y]) => x <= 8 || y <= 8 || x >= W - 8 || y >= H - 8;
+  const out = (a, b) => { const dx = a[0] - b[0], dy = a[1] - b[1], d = Math.hypot(dx, dy) || 1; return [a[0] + dx / d * L, a[1] + dy / d * L]; };
+  return paths.map(p => {
+    const q = p.slice(), n = p.length;
+    if (edge(p[0])) q.unshift(out(p[0], p[Math.min(3, n - 1)]));
+    if (edge(p[n - 1])) q.push(out(p[n - 1], p[Math.max(0, n - 4)]));
+    return q;
+  });
+}
 
 // border: decorado denso en los bordes; tuft: matojos; fx: partículas; path: estilo del camino
 export const THEMES = {
@@ -51,22 +64,24 @@ function shade(hex, amt) {
 const isWater = t => t === 'water' || t === 'pond';
 
 // ---------- textura del suelo ----------
-export function groundTexture(map, scale = 2) {
+export function groundTexture(map, scale = 2, mx = 0, my = 0) {
   const th = THEMES[map.theme];
   const c = document.createElement('canvas');
-  c.width = W * scale; c.height = H * scale;
+  const TW = W + mx * 2, TH = H + my * 2;
+  c.width = Math.round(TW * scale); c.height = Math.round(TH * scale);
   const x = c.getContext('2d');
-  x.scale(scale, scale);
+  x.scale(scale, scale); x.translate(mx, my);
   const rnd = seededRand(map.id.length * 31 + map.id.charCodeAt(0));
-  x.fillStyle = th.ground; x.fillRect(0, 0, W, H);
+  const ext = extendPaths(map.paths);
+  x.fillStyle = th.ground; x.fillRect(-mx, -my, TW, TH);
   // manchas grandes con ruido
-  const img = x.getImageData(0, 0, W * scale, H * scale);
+  const img = x.getImageData(0, 0, c.width, c.height);
   const srgb = h => new THREE.Color(h).convertLinearToSRGB(); // el canvas espera valores sRGB
   const c2 = srgb(th.g2), c3 = srgb(th.g3), c1 = srgb(th.ground);
-  for (let py = 0; py < H * scale; py += 1) for (let px = 0; px < W * scale; px += 1) {
-    const gx = px / scale, gy = py / scale;
+  for (let py = 0; py < c.height; py += 1) for (let px = 0; px < c.width; px += 1) {
+    const gx = px / scale - mx, gy = py / scale - my;
     const n = vnoise(gx * 0.012, gy * 0.012) * 0.6 + vnoise(gx * 0.045, gy * 0.045) * 0.4;
-    const k = (py * W * scale + px) * 4;
+    const k = (py * c.width + px) * 4;
     let col = c1;
     let t = 0;
     if (n < 0.38) { col = c2; t = Math.min(1, (0.38 - n) * 6); } else if (n > 0.62) { col = c3; t = Math.min(1, (n - 0.62) * 6); }
@@ -84,10 +99,11 @@ export function groundTexture(map, scale = 2) {
   }
   // briznas, guijarros
   const organic = ['grass', 'forest', 'lake', 'garden', 'swamp', 'ghost'].includes(map.theme);
-  for (let i = 0; i < 6000; i++) {
+  const nBl = Math.round(6000 * TW * TH / (W * H));
+  for (let i = 0; i < nBl; i++) {
     x.fillStyle = th.blades[(rnd() * th.blades.length) | 0];
     x.globalAlpha = 0.25 + rnd() * 0.45;
-    const px = rnd() * W, py = rnd() * H, s = 0.8 + rnd() * 1.8;
+    const px = rnd() * TW - mx, py = rnd() * TH - my, s = 0.8 + rnd() * 1.8;
     if (organic) { x.fillRect(px, py, 1, s * 2.2); x.fillRect(px + 1.5, py + 0.8, 1, s * 1.6); }
     else { x.beginPath(); x.arc(px, py, s * 0.7, 0, 7); x.fill(); }
   }
@@ -114,12 +130,12 @@ export function groundTexture(map, scale = 2) {
   // camino
   const stroke = (pts, w, col, dash) => { x.strokeStyle = col; x.lineWidth = w; x.lineJoin = 'round'; x.lineCap = 'round'; x.setLineDash(dash || []); x.beginPath(); pts.forEach(([px, py], i) => i ? x.lineTo(px, py) : x.moveTo(px, py)); x.stroke(); x.setLineDash([]); };
   const st = th.pathStyle;
-  for (const p of map.paths) stroke(p, PATH_W + 26, 'rgba(0,0,0,.14)');
-  for (const p of map.paths) stroke(p, PATH_W + 12, th.edge);
-  if (st === 'asphalt') for (const p of map.paths) stroke(p, PATH_W + 6, '#2f3339');
-  for (const p of map.paths) stroke(p, PATH_W, th.path);
-  if (st !== 'asphalt' && st !== 'boardwalk') for (const p of map.paths) stroke(p, PATH_W - 14, shade(th.path, st === 'snow' ? 8 : -7));
-  for (const pts of map.paths) {
+  for (const p of ext) stroke(p, PATH_W + 26, 'rgba(0,0,0,.14)');
+  for (const p of ext) stroke(p, PATH_W + 12, th.edge);
+  if (st === 'asphalt') for (const p of ext) stroke(p, PATH_W + 6, '#2f3339');
+  for (const p of ext) stroke(p, PATH_W, th.path);
+  if (st !== 'asphalt' && st !== 'boardwalk') for (const p of ext) stroke(p, PATH_W - 14, shade(th.path, st === 'snow' ? 8 : -7));
+  for (const pts of ext) {
     const bp = buildPath(pts);
     if (st === 'asphalt') { stroke(pts, 2.5, '#ffd84a', [16, 14]); continue; }
     if (st === 'boardwalk') {
@@ -158,9 +174,14 @@ export function groundTexture(map, scale = 2) {
     }
   }
   // viñeta
-  const vg = x.createRadialGradient(W / 2, H / 2, H * 0.45, W / 2, H / 2, W * 0.66);
+  const vg = x.createRadialGradient(W / 2, H / 2, H * 0.45, W / 2, H / 2, W * 0.66 + Math.max(mx, my));
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.22)');
-  x.fillStyle = vg; x.fillRect(0, 0, W, H);
+  x.fillStyle = vg; x.fillRect(-mx, -my, TW, TH);
+  // fuera del área jugable: algo más oscuro para distinguirla
+  if (mx || my) {
+    x.fillStyle = 'rgba(10,15,30,.16)';
+    x.beginPath(); x.rect(-mx, -my, TW, TH); x.roundRect(0, 0, W, H, 18); x.fill('evenodd');
+  }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   return tex;
@@ -388,7 +409,7 @@ export class World3D {
     this.camera.lookAt(0, 0, 0);
     this.scene = null; this.anim = [];
   }
-  resize(pr) { this.renderer.setPixelRatio(pr); this.renderer.setSize(W, H, false); }
+  resize(pr) { this.renderer.setPixelRatio(pr); this.renderer.setSize(this.fw || W, this.fh || H, false); }
   // coordenadas de juego -> pantalla: identidad (h eleva ligeramente en pantalla para efectos)
   project(gx, gy, h = 0) { return { x: gx, y: gy - h * 0.35, s: 1 }; }
   unproject(sx, sy) { return { x: sx, y: sy }; }
@@ -400,7 +421,13 @@ export class World3D {
     });
     this.scene = null; this.anim = [];
   }
-  setMap(map, texScale = 2) {
+  setView(fw, fh) {
+    this.fw = fw; this.fh = fh;
+    Object.assign(this.camera, { left: -fw / 2, right: fw / 2, top: fh / 2, bottom: -fh / 2 });
+    this.camera.updateProjectionMatrix();
+  }
+  setMap(map, texScale = 1.6, extend = true) {
+    const mx = extend ? MX : 0, my = extend ? MY : 0;
     this.dispose();
     const th = THEMES[map.theme];
     const rnd = seededRand(map.id.charCodeAt(0) * 17 + map.id.length * 7 + (map.id.charCodeAt(1) || 0));
@@ -409,13 +436,15 @@ export class World3D {
     S.add(new THREE.HemisphereLight(th.hemi[0], th.hemi[1], th.hemi[2]));
     const sun = new THREE.DirectionalLight(th.sun[0], th.sun[1]);
     sun.position.set(-320, 700, -260); sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -720, right: 720, top: 620, bottom: -620, near: 100, far: 2000 });
+    sun.shadow.mapSize.set(this.shadowSize || 2048, this.shadowSize || 2048);
+    Object.assign(sun.shadow.camera, { left: -720 - mx, right: 720 + mx, top: 620 + my, bottom: -620 - my, near: 100, far: 2000 });
+    this.renderer.shadowMap.enabled = this.shadowSize !== 0;
     sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.5;
     S.add(sun); S.add(sun.target);
-    const field = new THREE.Mesh(new THREE.PlaneGeometry(W + 40, H + 40), new THREE.MeshStandardMaterial({ map: groundTexture(map, texScale), roughness: 0.95 }));
+    const field = new THREE.Mesh(new THREE.PlaneGeometry(W + mx * 2, H + my * 2), new THREE.MeshStandardMaterial({ map: groundTexture(map, texScale, mx, my), roughness: 0.95 }));
     field.rotation.x = -Math.PI / 2; field.receiveShadow = true; S.add(field);
-    const paths = map.paths.map(buildPath);
+    this.mx = mx; this.my = my;
+    const paths = extendPaths(map.paths).map(buildPath);
     const B = new Batch();
     let lights = 0;
     for (const [t, ox, oy, rx, ry] of map.obst) {
@@ -460,11 +489,11 @@ export class World3D {
     B.flush(S);
     if (th.clouds) {
       const tex = cloudTexture();
-      const cl = new THREE.Mesh(new THREE.PlaneGeometry(W + 40, H + 40), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.13, depthWrite: false, color: 0x000000 }));
+      const cl = new THREE.Mesh(new THREE.PlaneGeometry(W + mx * 2 + 40, H + my * 2 + 40), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.13, depthWrite: false, color: 0x000000 }));
       cl.rotation.x = -Math.PI / 2; cl.position.y = 300; S.add(cl);
       this.anim.push({ tick: t => { tex.offset.set(t * 0.006, t * 0.003); } });
     }
-    if (th.fx && th.fx !== 'embers') this.particles(S, th.fx, HW, HH, HW, HH, rnd);
+    if (th.fx && th.fx !== 'embers') this.particles(S, th.fx, HW, HH, HW + mx, HH + my, rnd);
   }
   // tablones sobre el agua allí donde la cruza el camino
   bridges(B, paths, ox, oy, rx, ry) {
@@ -488,7 +517,7 @@ export class World3D {
       for (const side of [-1, 1]) {
         const off = (PATH_W / 2 + 6) * side;
         const x = q.x - Math.sin(q.ang) * off, y = q.y + Math.cos(q.ang) * off;
-        if (x < -5 || y < -5 || x > W + 5 || y > H + 5 || rnd() < 0.25) continue;
+        if (x < -this.mx || y < -this.my || x > W + this.mx || y > H + this.my || rnd() < 0.25) continue;
         if (paths.some(p => p.segs.some(g => distSeg(x, y, g) < PATH_W / 2 + 2))) continue;
         if (map.obst.some(([t, ox, oy, rx, ry]) => isWater(t) && ((x - ox) / (rx + 12)) ** 2 + ((y - oy) / (ry + 12)) ** 2 < 1)) continue;
         const sz = 2.6 + rnd() * 2.4;
@@ -503,9 +532,10 @@ export class World3D {
   }
   fieldDecor(B, map, th, paths, rnd) {
     const tufts = [], flowers = [];
-    const nT = th.tuft === 'none' ? 0 : 320, nF = Math.round(120 * (th.flowerMul || 1));
-    for (let i = 0; i < 3000 && (tufts.length < nT || flowers.length < nF); i++) {
-      const x = 6 + rnd() * (W - 12), y = 6 + rnd() * (H - 12);
+    const area = (W + this.mx * 2) * (H + this.my * 2) / (W * H);
+    const nT = th.tuft === 'none' ? 0 : Math.round(320 * area), nF = Math.round(120 * (th.flowerMul || 1) * area);
+    for (let i = 0; i < 3000 * area && (tufts.length < nT || flowers.length < nF); i++) {
+      const x = rnd() * (W + this.mx * 2) - this.mx, y = rnd() * (H + this.my * 2) - this.my;
       if (!this.freeSpot(map, paths, x, y, 6)) continue;
       if (rnd() < 0.68) { if (tufts.length < nT) tufts.push([x, y]); } else if (flowers.length < nF) flowers.push([x, y]);
     }
@@ -531,13 +561,17 @@ export class World3D {
     const kind = th.border;
     const spots = [];
     const edgeD = kind === 'city' ? 34 : 46;
-    for (let i = 0; i < 4000 && spots.length < 140; i++) {
-      const side = (rnd() * 4) | 0;
-      let x = rnd() * W, y = rnd() * H;
-      const d = rnd() * edgeD - 14;
-      if (side === 0) y = d; else if (side === 1) y = H - d; else if (side === 2) x = d; else x = W - d;
+    const mx = this.mx, my = this.my;
+    // franja del borde + todo el margen exterior (más denso cuanto más lejos)
+    const max = 140 + Math.round(((W + mx * 2) * (H + my * 2) - W * H) / 1700);
+    for (let i = 0; i < 9000 && spots.length < max; i++) {
+      const x = rnd() * (W + mx * 2 + 30) - mx - 15, y = rnd() * (H + my * 2 + 30) - my - 15;
+      const inside = x > edgeD - 14 && y > edgeD - 14 && x < W - edgeD + 14 && y < H - edgeD + 14;
+      if (inside) continue;
+      const out = Math.max(-x, -y, x - W, y - H, 0);
+      if (out > 0 && rnd() < 0.25 - Math.min(0.2, out / 600)) continue;
       if (!this.freeSpot(map, paths, x, y, kind === 'city' ? 14 : 18)) continue;
-      if (spots.some(([a, b]) => Math.hypot(a - x, b - y) < 28)) continue;
+      if (spots.some(([a, b]) => Math.hypot(a - x, b - y) < (out > 30 ? 34 : 28))) continue;
       spots.push([x, y]);
     }
     for (const [x, y] of spots) {
@@ -552,7 +586,7 @@ export class World3D {
     }
   }
   particles(S, type, cx, cy, rx, ry, rnd) {
-    const n = { embers: 40, wisps: 26, fireflies: 40, snow: 160, leaves: 18, petals: 30, dust: 40 }[type] || 30;
+    const n = Math.round(({ embers: 40, wisps: 26, fireflies: 40, snow: 160, leaves: 18, petals: 30, dust: 40 }[type] || 30) * (rx * ry) / (HW * HH));
     const col = { embers: 0xffb040, wisps: 0xb08cff, fireflies: 0xe8ff7a, snow: 0xffffff, leaves: 0x6cc24a, petals: 0xffa6c9, dust: 0xfff0c8 }[type];
     const size = { embers: 5, wisps: 22, fireflies: 7, snow: 5, leaves: 6, petals: 6, dust: 3 }[type];
     const g = new THREE.BufferGeometry(), arr = new Float32Array(n * 3), seeds = [];
@@ -566,7 +600,7 @@ export class World3D {
         const [x, y, a, b] = seeds[i];
         let px = x, py = y;
         if (type === 'embers') { const k = (t * 0.3 + a) % 1; py = y - k * 60; px = x + Math.sin(t + a * 9) * 6; }
-        else if (type === 'snow' || type === 'leaves' || type === 'petals' || type === 'dust') { const sp = type === 'snow' ? 28 : 18; px = ((x + t * sp * (0.6 + b) + Math.sin(t * 0.7 + a * 6) * 10) % (W + 40) + W + 40) % (W + 40) - 20; py = ((y + t * sp * 0.5 * (0.5 + a)) % (H + 40) + H + 40) % (H + 40) - 20; }
+        else if (type === 'snow' || type === 'leaves' || type === 'petals' || type === 'dust') { const sp = type === 'snow' ? 28 : 18, FW = rx * 2 + 40, FH = ry * 2 + 40, x0 = cx - rx - 20, y0 = cy - ry - 20; px = (((x - x0) + t * sp * (0.6 + b) + Math.sin(t * 0.7 + a * 6) * 10) % FW + FW) % FW + x0; py = (((y - y0) + t * sp * 0.5 * (0.5 + a)) % FH + FH) % FH + y0; }
         else { px = x + Math.sin(t * (0.3 + a * 0.4) + b * 9) * 30; py = y + Math.cos(t * (0.25 + b * 0.4) + a * 7) * 24; }
         arr[i * 3] = px - HW; arr[i * 3 + 1] = 120 + b * 40; arr[i * 3 + 2] = py - HH;
       }
@@ -588,8 +622,9 @@ export function mapThumb(map, w = 480, h = 307) {
   const key = map.id + ':' + w;
   if (thumbCache[key]) return thumbCache[key];
   if (!thumbWorld) thumbWorld = new World3D(document.createElement('canvas'));
+  thumbWorld.setView(W, H);
   thumbWorld.renderer.setPixelRatio(1); thumbWorld.renderer.setSize(w, h, false);
-  thumbWorld.setMap(map, 1);
+  thumbWorld.setMap(map, 1, false);
   thumbWorld.render(2.5);
   const url = thumbWorld.renderer.domElement.toDataURL('image/jpeg', 0.86);
   thumbWorld.dispose();

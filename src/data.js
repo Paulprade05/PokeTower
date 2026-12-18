@@ -1,5 +1,7 @@
 // ====== Datos del juego: enemigos, torres, mapas, rondas ======
 export const W = 1000, H = 640;
+// margen decorado máximo alrededor del área jugable (pantallas más anchas o altas)
+export const VIEW_MX = 240, VIEW_MY = 200;
 export const SPD_UNIT = 55;
 
 // Enemigos (capas). ch = hijos al ser derrotado
@@ -516,7 +518,21 @@ export const TOWERS = {
     ],
   },
 };
-export const TOWER_ORDER = ['pidgey', 'cubone', 'geodude', 'shellder', 'swinub', 'grimer', 'horsea', 'abra', 'froakie', 'bulbasaur', 'magnemite', 'squirtle', 'magikarp', 'dratini', 'meowth', 'ferroseed', 'natu'];
+export const TOWER_ORDER = ['pidgey', 'cubone', 'geodude', 'shellder', 'swinub', 'grimer', 'horsea', 'squirtle', 'magikarp', 'magnemite', 'abra', 'froakie', 'bulbasaur', 'dratini', 'meowth', 'ferroseed', 'natu'];
+// Clases de Pokémon (como las familias de torres de los TD clásicos)
+export const CLASSES = {
+  basic: { n: 'Básicos', d: 'Ataques directos, baratos y fiables.', col: '#e3350d', icon: '⚔️' },
+  tactic: { n: 'Tácticos', d: 'Francotiradores, agua y artillería.', col: '#2f9e44', icon: '🎯' },
+  mystic: { n: 'Místicos', d: 'Poderes psíquicos, naturaleza y dragones.', col: '#8a5ad6', icon: '🔮' },
+  support: { n: 'Apoyo', d: 'Dinero, púas y mejoras para el equipo.', col: '#e8a50f', icon: '🛡️' },
+};
+export const CLASS_ORDER = Object.keys(CLASSES);
+export const TOWER_CLASS = { pidgey: 'basic', cubone: 'basic', geodude: 'basic', shellder: 'basic', swinub: 'basic', grimer: 'basic', horsea: 'tactic', squirtle: 'tactic', magikarp: 'tactic', magnemite: 'tactic', abra: 'mystic', froakie: 'mystic', bulbasaur: 'mystic', dratini: 'mystic', meowth: 'support', ferroseed: 'support', natu: 'support' };
+// nivel de entrenador necesario para desbloquear cada Pokémon
+export const TOWER_UNLOCK = { pidgey: 1, cubone: 1, geodude: 2, shellder: 2, horsea: 3, grimer: 3, abra: 4, squirtle: 4, swinub: 5, magikarp: 5, bulbasaur: 6, magnemite: 7, froakie: 8, meowth: 9, ferroseed: 10, natu: 11, dratini: 13 };
+// XP de Pokémon para desbloquear cada nivel de mejora (el nivel 1 de cada ruta viene desbloqueado)
+const UPG_XP = [0, 90, 300, 1000, 3200];
+export function upgradeXp(key, tier) { const f = Math.min(2.2, Math.max(0.7, TOWERS[key].cost / 400)); return Math.round(UPG_XP[tier] * f / 10) * 10; }
 export const TOWER_CAT = { pidgey: 'Ataque', cubone: 'Ataque', geodude: 'Ataque', shellder: 'Ataque', swinub: 'Control', grimer: 'Control', horsea: 'Precisión', abra: 'Psíquico', froakie: 'Ataque', bulbasaur: 'Planta', magnemite: 'Eléctrico', dratini: 'Élite', meowth: 'Apoyo', ferroseed: 'Apoyo', natu: 'Apoyo', squirtle: 'Acuático', magikarp: 'Acuático' };
 
 // ====== Héroes (suben de nivel solos, 1 por partida) ======
@@ -717,42 +733,52 @@ export const HERO = HEROES.pikachu;
 export const HERO_XP = L => Math.round(150 * Math.pow(L, 1.45));
 export function heroStage(id, L) { const at = HEROES[id].evoAt; return at.filter(l => L >= l).length; }
 
-// ====== Conocimiento Pokémon (mejoras permanentes) ======
-// rama, nivel (1-4) y coste en puntos = nivel. Requiere el nivel anterior de la rama.
+// ====== Conocimiento Pokémon: mapa de nodos enlazados ======
+// req: basta con tener UNO de los nodos (reqAll: hacen falta TODOS). t = coste en puntos. x,y = posición en el mapa.
 export const KNOW_BRANCHES = [
+  { id: 'root', n: 'Inicio', col: '#ffffff' },
   { id: 'atk', n: 'Combate', col: '#e3350d' },
   { id: 'elem', n: 'Elementos', col: '#2f8fe0' },
   { id: 'eco', n: 'Economía', col: '#f2b51c' },
   { id: 'hero', n: 'Héroes', col: '#8a5ad6' },
   { id: 'def', n: 'Defensa', col: '#3fae4a' },
+  { id: 'mix', n: 'Enlace', col: '#ff8ec4' },
 ];
+export const KNOW_SIZE = { w: 1120, h: 640 };
 export const KNOWLEDGE = [
-  { id: 'a1', b: 'atk', t: 1, n: 'Plumas Afiladas', d: 'Pokémon de proyectiles: +1 penetración.' },
-  { id: 'a2', b: 'atk', t: 2, n: 'Visión Lejana', d: 'Todos los Pokémon: +8% de alcance.' },
-  { id: 'a3', b: 'atk', t: 3, n: 'Ritmo de Combate', d: 'Todos los Pokémon atacan un 6% más rápido.' },
-  { id: 'a4', b: 'atk', t: 4, n: 'Golpe Crítico', d: 'Todos los ataques: +2 de daño a jefes.' },
-  { id: 'c1', b: 'elem', t: 1, n: 'Frío Intenso', d: 'Congelación y ralentización duran un 25% más.' },
-  { id: 'c2', b: 'elem', t: 2, n: 'Púas Resistentes', d: 'Púas: +1 penetración y duran un 25% más.' },
-  { id: 'c3', b: 'elem', t: 3, n: 'Aguas Profundas', d: 'Pokémon de agua: +12% alcance y +1 penetración.' },
-  { id: 'c4', b: 'elem', t: 4, n: 'Ojo Agudo', d: 'Pokémon de Precisión y Psíquicos detectan camuflados.' },
-  { id: 'e1', b: 'eco', t: 1, n: 'Ahorros', d: 'Empiezas con ₽200 más.' },
-  { id: 'e2', b: 'eco', t: 2, n: 'Premio de Ronda', d: '+15% de dinero al terminar cada ronda.' },
-  { id: 'e3', b: 'eco', t: 3, n: 'Inversiones', d: 'Ingresos de Meowth y Happiny: +10%.' },
-  { id: 'e4', b: 'eco', t: 4, n: 'Buen Vendedor', d: 'Vendes al 80% en vez del 70%.' },
-  { id: 'h1', b: 'hero', t: 1, n: 'Entrenamiento', d: 'Los héroes ganan un 15% más de experiencia.' },
-  { id: 'h2', b: 'hero', t: 2, n: 'Rebaja de Héroe', d: 'Los héroes cuestan un 10% menos.' },
-  { id: 'h3', b: 'hero', t: 3, n: 'Veterano', d: 'Los héroes empiezan en nivel 3.' },
-  { id: 'h4', b: 'hero', t: 4, n: 'Recarga Rápida', d: 'Todas las habilidades se recargan un 10% antes.' },
-  { id: 'd1', b: 'def', t: 1, n: 'Vidas Extra', d: '+15 vidas al empezar.' },
-  { id: 'd2', b: 'def', t: 2, n: 'Pidgey Gratis', d: 'El primer Pidgey de cada partida es gratis.' },
-  { id: 'd3', b: 'def', t: 3, n: 'Regeneración', d: 'Recuperas 1 vida por ronda (hasta el máximo inicial).' },
-  { id: 'd4', b: 'def', t: 4, n: 'Recompensa', d: '+5% de dinero por cada enemigo derrotado.' },
+  { id: 'r0', b: 'root', t: 1, x: 560, y: 300, req: [], n: 'Primeros Pasos', d: 'Empiezas cada partida con ₽100 más.' },
+  { id: 'a1', b: 'atk', t: 1, x: 440, y: 220, req: ['r0'], n: 'Plumas Afiladas', d: 'Pokémon de proyectiles: +1 penetración.' },
+  { id: 'a2', b: 'atk', t: 2, x: 320, y: 150, req: ['a1'], n: 'Visión Lejana', d: 'Todos los Pokémon: +8% de alcance.' },
+  { id: 'a3', b: 'atk', t: 3, x: 190, y: 95, req: ['a2'], n: 'Ritmo de Combate', d: 'Todos los Pokémon atacan un 6% más rápido.' },
+  { id: 'a4', b: 'atk', t: 4, x: 70, y: 175, req: ['a3', 'x1'], n: 'Golpe Crítico', d: 'Todos los ataques: +2 de daño a jefes.' },
+  { id: 'c1', b: 'elem', t: 1, x: 430, y: 350, req: ['r0'], n: 'Frío Intenso', d: 'Congelación y ralentización duran un 25% más.' },
+  { id: 'c2', b: 'elem', t: 2, x: 300, y: 400, req: ['c1'], n: 'Púas Resistentes', d: 'Púas: +1 penetración y duran un 25% más.' },
+  { id: 'c3', b: 'elem', t: 3, x: 170, y: 455, req: ['c2'], n: 'Aguas Profundas', d: 'Pokémon de agua: +12% alcance y +1 penetración.' },
+  { id: 'c4', b: 'elem', t: 4, x: 65, y: 365, req: ['c3', 'x1'], n: 'Ojo Agudo', d: 'Pokémon de Precisión y Psíquicos detectan camuflados.' },
+  { id: 'x1', b: 'mix', t: 2, x: 195, y: 275, req: ['a2', 'c2'], n: 'Tácticas de Campo', d: 'Pokémon Tácticos: +10% de alcance.' },
+  { id: 'e1', b: 'eco', t: 1, x: 680, y: 220, req: ['r0'], n: 'Ahorros', d: 'Empiezas con ₽200 más.' },
+  { id: 'e2', b: 'eco', t: 2, x: 800, y: 150, req: ['e1'], n: 'Premio de Ronda', d: '+15% de dinero al terminar cada ronda.' },
+  { id: 'e3', b: 'eco', t: 3, x: 930, y: 95, req: ['e2'], n: 'Inversiones', d: 'Ingresos de Meowth y Happiny: +10%.' },
+  { id: 'e4', b: 'eco', t: 4, x: 1050, y: 175, req: ['e3', 'x2'], n: 'Buen Vendedor', d: 'Vendes al 80% en vez del 70%.' },
+  { id: 'h1', b: 'hero', t: 1, x: 690, y: 350, req: ['r0'], n: 'Entrenamiento', d: 'Los héroes ganan un 15% más de experiencia.' },
+  { id: 'h2', b: 'hero', t: 2, x: 820, y: 400, req: ['h1'], n: 'Rebaja de Héroe', d: 'Los héroes cuestan un 10% menos.' },
+  { id: 'h3', b: 'hero', t: 3, x: 950, y: 455, req: ['h2'], n: 'Veterano', d: 'Los héroes empiezan en nivel 3.' },
+  { id: 'h4', b: 'hero', t: 4, x: 1055, y: 365, req: ['h3', 'x2'], n: 'Recarga Rápida', d: 'Todas las habilidades se recargan un 10% antes.' },
+  { id: 'x2', b: 'mix', t: 2, x: 925, y: 275, req: ['e2', 'h2'], n: 'Patrocinio', d: 'Pokémon de Apoyo: cuestan un 10% menos.' },
+  { id: 'd1', b: 'def', t: 1, x: 560, y: 420, req: ['r0'], n: 'Vidas Extra', d: '+15 vidas al empezar.' },
+  { id: 'd2', b: 'def', t: 2, x: 445, y: 500, req: ['d1', 'c2'], n: 'Pidgey Gratis', d: 'El primer Pidgey de cada partida es gratis.' },
+  { id: 'd3', b: 'def', t: 3, x: 675, y: 500, req: ['d1', 'h2'], n: 'Regeneración', d: 'Recuperas 1 vida por ronda (hasta el máximo inicial).' },
+  { id: 'd4', b: 'def', t: 4, x: 560, y: 585, req: ['d2', 'd3'], reqAll: true, n: 'Recompensa', d: '+5% de dinero por cada enemigo derrotado.' },
+  { id: 'x3', b: 'mix', t: 3, x: 300, y: 560, req: ['c3', 'd2'], n: 'Mística Ancestral', d: 'Pokémon Místicos: atacan un 8% más rápido.' },
+  { id: 'x4', b: 'mix', t: 3, x: 820, y: 560, req: ['h3', 'd3'], n: 'Cantera', d: 'Pokémon Básicos: cuestan un 8% menos.' },
+  { id: 'x5', b: 'mix', t: 5, x: 560, y: 60, req: ['a3', 'e3'], reqAll: true, n: 'Maestría Total', d: 'Todos los Pokémon: +1 penetración y +5% de alcance.' },
 ];
+export const knowReady = (k, owned) => !k.req.length || (k.reqAll ? k.req.every(r => owned.includes(r)) : k.req.some(r => owned.includes(r)));
 
 // ====== Modos (dependen de la dificultad, como en los TD clásicos) ======
 export const MODES = {
   standard: { n: 'Estándar', d: 'Partida normal.', diffs: ['easy', 'medium', 'hard', 'expert'] },
-  primary: { n: 'Sólo Ataque', d: 'Sólo Pokémon de la categoría Ataque y el héroe.', diffs: ['easy'], cats: ['Ataque'] },
+  primary: { n: 'Sólo Básicos', d: 'Sólo Pokémon Básicos y el héroe.', diffs: ['easy'], classes: ['basic'] },
   deflation: { n: 'Deflación', d: 'Empiezas en la ronda 31 con ₽20.000 y no ganas dinero.', diffs: ['easy'], money: 20000, startRound: 30, rounds: 60, noIncome: true },
   reverse: { n: 'Inverso', d: 'Los enemigos recorren el camino al revés.', diffs: ['medium'], reverse: true },
   apoc: { n: 'Apocalipsis', d: 'Las rondas empiezan solas y no se pueden detener.', diffs: ['medium'], apoc: true },

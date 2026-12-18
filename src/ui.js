@@ -1,6 +1,7 @@
 // ====== Interfaz, entrada, menús, progreso, guardado y bucle principal ======
-import { W, H, ENEMIES, ENEMY_ORDER, ENEMY_INFO, DTYPE_NAMES, TOWERS, TOWER_ORDER, TOWER_CAT, HEROES, HERO_ORDER, HERO_XP, heroStage, DIFFS, MAPS, MAP_LEVELS,
-  KNOWLEDGE, KNOW_BRANCHES, MODES, POWERS, POWER_ORDER, DIFF_COINS, PLAYER_XP } from './data.js';
+import { W, H, VIEW_MX, VIEW_MY, ENEMIES, ENEMY_ORDER, ENEMY_INFO, DTYPE_NAMES, TOWERS, TOWER_ORDER, TOWER_CAT, HEROES, HERO_ORDER, HERO_XP, heroStage, DIFFS, MAPS, MAP_LEVELS,
+  KNOWLEDGE, KNOW_BRANCHES, KNOW_SIZE, knowReady, MODES, POWERS, POWER_ORDER, DIFF_COINS, PLAYER_XP,
+  CLASSES, CLASS_ORDER, TOWER_CLASS, TOWER_UNLOCK, upgradeXp } from './data.js';
 import { Game } from './game.js';
 import { SPR } from './sprites.js';
 import { Overlay } from './render.js';
@@ -19,7 +20,9 @@ const medalKey = (d, m) => d + ':' + m;
 // ---------- guardado persistente ----------
 const Save = {
   key: 'poketower.v1', gameKey: 'poketower.save',
-  data: { medals: {}, best: {}, mute: false, seenHelp: false, xp: 0, level: 1, coins: 0, heroes: { pikachu: true }, hero: 'pikachu', know: [], powers: {} },
+  data: { medals: {}, best: {}, mute: false, seenHelp: false, xp: 0, level: 1, coins: 0, heroes: { pikachu: true }, hero: 'pikachu', know: [], powers: {},
+    txp: {}, ups: {}, seenTowers: [],
+    settings: { quality: 'high', dmgNums: true, shake: true, autoStart: false, leftShop: false, touchOffset: true } },
   load() {
     try { Object.assign(this.data, JSON.parse(localStorage.getItem(this.key)) || {}); } catch (e) { console.warn('Progreso corrupto, se reinicia', e); }
     const d = this.data;
@@ -27,6 +30,24 @@ const Save = {
     for (const m in d.medals) for (const k in d.medals[m]) if (!k.includes(':')) { d.medals[m][medalKey(k, 'standard')] = true; delete d.medals[m][k]; }
     if (!HEROES[d.hero] || !d.heroes[d.hero]) d.hero = 'pikachu';
     d.know = d.know.filter(id => KNOWLEDGE.some(k => k.id === id));
+    d.settings = Object.assign({ quality: 'high', dmgNums: true, shake: true, autoStart: false, leftShop: false, touchOffset: true }, d.settings);
+    if (!d.seenTowers.length) d.seenTowers = TOWER_ORDER.filter(k => this.towerOpen(k));
+  },
+  // desbloqueos: Pokémon por nivel de entrenador, mejoras por XP de cada Pokémon
+  towerOpen(key) { return this.data.level >= TOWER_UNLOCK[key]; },
+  upTiers(key) { return this.data.ups[key] || [1, 1, 1]; },
+  unlockObj() {
+    const ups = {};
+    for (const k of TOWER_ORDER) ups[k] = this.upTiers(k);
+    return { towers: TOWER_ORDER.filter(k => this.towerOpen(k)), ups };
+  },
+  buyUpgrade(key, p) {
+    const u = this.upTiers(key).slice(), tier = u[p] + 1;
+    if (tier > 5) return false;
+    const cost = upgradeXp(key, tier - 1);
+    if ((this.data.txp[key] || 0) < cost) return false;
+    this.data.txp[key] -= cost; u[p] = tier; this.data.ups[key] = u; this.store();
+    return true;
   },
   store() { localStorage.setItem(this.key, JSON.stringify(this.data)); },
   medal(map, diff, mode) { (this.data.medals[map] = this.data.medals[map] || {})[medalKey(diff, mode)] = true; this.store(); },
@@ -80,7 +101,9 @@ export const UI = {
   init() {
     Save.load();
     this.over = new Overlay($('#fx'), { project: (x, y, h = 0) => ({ x, y: y - h * 0.35, s: 1 }) });
+    this.applySettings();
     this.fit(); addEventListener('resize', () => this.fit());
+    if (window.visualViewport) visualViewport.addEventListener('resize', () => this.fit());
     this.bindMenu();
     this.bindInput();
     this.showMenu();
@@ -91,6 +114,7 @@ export const UI = {
       this.three = mod;
       this.world = new mod.World3D($('#world'));
       this.over.world = this.world;
+      this.applySettings();
       this.fit();
       this.menuBg();
       if (!$('#maps-screen').classList.contains('hidden')) this.loadThumbs();
@@ -103,17 +127,50 @@ export const UI = {
     const inset = k => parseFloat(cs.getPropertyValue(k)) || 0;
     const l = inset('--sal'), r = inset('--sar'), t = inset('--sat'), b = inset('--sab');
     const aw = innerWidth - l - r, ah = innerHeight - t - b;
-    const s = Math.min(aw / 1240, ah / 640);
+    // el escenario se estira para ocupar toda la pantalla: el área jugable 1000x640 queda centrada
+    // y el mapa 3D muestra terreno decorado alrededor (hasta VIEW_MX/VIEW_MY por lado)
+    const SHOP = 240;
+    const s = Math.min(aw / (W + SHOP), ah / H);
+    const fw = Math.min(aw / s - SHOP, W + VIEW_MX * 2), fh = Math.min(ah / s, H + VIEW_MY * 2);
     const st = $('#stage');
-    st.style.transform = `scale(${s})`;
-    st.style.left = l + Math.max(0, (aw - 1240 * s) / 2) + 'px';
-    st.style.top = t + Math.max(0, (ah - 640 * s) / 2) + 'px';
+    st.style.width = fw + SHOP + 'px'; st.style.height = fh + 'px';
+    st.style.transform = `scale(${s})`; st.style.setProperty('--ui-s', s);
+    st.style.left = l + Math.max(0, (aw - (fw + SHOP) * s) / 2) + 'px';
+    st.style.top = t + Math.max(0, (ah - fh * s) / 2) + 'px';
+    $('#field').style.width = fw + 'px';
+    this.view = { fw, fh, ox: (fw - W) / 2, oy: (fh - H) / 2 };
     // móvil en vertical: aviso de girar y pausa
     if (this.game && !this.game.over && !this.paused && matchMedia('(orientation: portrait) and (pointer: coarse)').matches) this.setPause(true);
     this.scale = s;
-    const pr = Math.min(2, s * (devicePixelRatio || 1));
-    if (this.world) this.world.resize(pr);
-    this.over.resize(pr);
+    const q = Save.data.settings.quality;
+    const pr = Math.min(q === 'high' ? 2 : q === 'mid' ? 1.3 : 0.9, s * (devicePixelRatio || 1));
+    if (this.world) { this.world.setView(fw, fh); this.world.resize(pr); }
+    this.over.resize(Math.min(q === 'low' ? 1.25 : 2, s * (devicePixelRatio || 1)), fw, fh);
+  },
+  // ---------------- AJUSTES ----------------
+  applySettings() {
+    const st = Save.data.settings;
+    this.over.opts = { fx: st.quality === 'low' ? 'low' : 'high', dmgNums: st.dmgNums, shake: st.shake };
+    if (this.world) this.world.shadowSize = st.quality === 'low' ? 0 : st.quality === 'mid' ? 1024 : 2048;
+    $('#play').classList.toggle('left-shop', !!st.leftShop);
+  },
+  showSettings() {
+    const st = Save.data.settings;
+    const sync = () => {
+      $$('#settings .seg').forEach(g => g.querySelectorAll('button').forEach(b => b.classList.toggle('on', st[g.dataset.set] === b.dataset.v)));
+      $$('#settings .tog').forEach(b => { const v = b.dataset.set === 'sound' ? !Save.data.mute : !!st[b.dataset.set]; b.classList.toggle('on', v); b.textContent = v ? 'SÍ' : 'NO'; });
+    };
+    $$('#settings .seg button').forEach(b => b.onclick = () => {
+      const key = b.parentElement.dataset.set; st[key] = b.dataset.v; Save.store(); sync(); this.applySettings(); this.fit();
+      if (this.game && this.world && key === 'quality') this.world.setMap(this.game.map, st.quality === 'low' ? 1.1 : 1.6);
+    });
+    $$('#settings .tog').forEach(b => b.onclick = () => {
+      const key = b.dataset.set;
+      if (key === 'sound') { Save.data.mute = !Save.data.mute; this.syncMute(); } else st[key] = !st[key];
+      Save.store(); sync(); this.applySettings(); Sfx.play('click');
+    });
+    this.settingsBack = $('#pausem').classList.contains('open') ? '#pausem' : null;
+    sync(); this.modal('#settings');
   },
   show(id) { $$('.screen').forEach(s => s.classList.toggle('hidden', s.id !== id)); Sfx.play('click'); },
   // ---------------- MENÚ ----------------
@@ -125,7 +182,15 @@ export const UI = {
     $('#t-powers').onclick = () => { Sfx.init(); this.showPowers(); };
     $('#t-dex').onclick = () => this.showDex();
     $('#t-help').onclick = () => this.modal('#help');
-    const fsOk = document.documentElement.requestFullscreen && matchMedia('(pointer: coarse)').matches && !matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+    $('#t-towers').onclick = () => { Sfx.init(); this.showTowers(); };
+    $('#set-btn').onclick = () => this.showSettings();
+    $('#pause-set').onclick = () => this.showSettings();
+    $('[data-close-set]').onclick = () => { if (this.settingsBack) this.modal(this.settingsBack); else this.closeModals(); };
+    $('#reset-all').onclick = () => {
+      if (!confirm('¿Borrar TODO el progreso (nivel, monedas, héroes, XP de Pokémon, medallas y partida guardada)? No se puede deshacer.')) return;
+      localStorage.removeItem(Save.key); Save.clearGame(); location.reload();
+    };
+    const fsOk = document.documentElement.requestFullscreen && !matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
     $('#fs-btn').classList.toggle('hidden', !fsOk);
     $('#fs-btn').onclick = () => this.toggleFullscreen();
     $$('[data-back]').forEach(b => b.onclick = () => this.showMenu());
@@ -152,6 +217,9 @@ export const UI = {
     const pts = Save.kPoints();
     $('#know-badge').textContent = pts; $('#know-badge').classList.toggle('hidden', pts <= 0);
     $('#t-hero-img').src = SPR.portrait(HEROES[d.hero].evo[0]);
+    $('#t-mon-img').src = SPR.portrait(TOWERS.pidgey.evo[0]);
+    const fresh = TOWER_ORDER.filter(k => Save.towerOpen(k) && !d.seenTowers.includes(k)).length;
+    $('#mon-badge').textContent = fresh || '!'; $('#mon-badge').classList.toggle('hidden', !fresh);
   },
   showMenu() {
     this.game = null; this.closeModals();
@@ -285,25 +353,108 @@ export const UI = {
     c.fillStyle = 'rgba(0,0,0,.2)'; c.beginPath(); c.ellipse(130, 196, 64, 14, 0, 0, 7); c.fill();
     SPR.draw(c, forms[idx], (T % 3) > 2 ? 'atk' : 'idle', 130, 196, Math.PI / 2, T, 4);
   },
-  // ---------------- CONOCIMIENTO ----------------
-  showKnow() {
+  // ---------------- CONOCIMIENTO: mapa de nodos ----------------
+  showKnow(keepScroll) {
     this.show('know-screen'); this.syncMeta();
-    $('#kpts').textContent = Save.kPoints();
-    const box = $('#know-tree'); box.innerHTML = '';
-    for (const br of KNOW_BRANCHES) {
-      const col = el('div', 'kbranch'); col.style.setProperty('--c', br.col);
-      col.appendChild(el('h4', 'ol-s', br.n));
-      for (const k of KNOWLEDGE.filter(x => x.b === br.id).sort((a, b) => a.t - b.t)) {
-        const own = Save.data.know.includes(k.id);
-        const prev = KNOWLEDGE.find(x => x.b === br.id && x.t === k.t - 1);
-        const can = !own && (!prev || Save.data.know.includes(prev.id)) && Save.kPoints() >= k.t;
-        const node = el('button', 'knode' + (own ? ' own' : can ? ' can' : ' lock'), `<span class="kt">${'★'.repeat(k.t)}</span><b>${k.n}</b><p>${k.d}</p>${own ? '<em>✔</em>' : `<em>${k.t} pt${k.t > 1 ? 's' : ''}</em>`}`);
-        node.onclick = () => { if (!can) { Sfx.play('deny'); return; } Save.data.know.push(k.id); Save.store(); Sfx.play('buy'); this.showKnow(); };
-        col.appendChild(node);
-      }
-      box.appendChild(col);
+    const owned = Save.data.know, pts = Save.kPoints();
+    $('#kpts').textContent = pts;
+    const tree = $('#know-tree'), svg = $('#know-lines');
+    tree.style.width = KNOW_SIZE.w + 'px'; tree.style.height = KNOW_SIZE.h + 'px';
+    svg.setAttribute('viewBox', `0 0 ${KNOW_SIZE.w} ${KNOW_SIZE.h}`);
+    tree.querySelectorAll('.knode').forEach(n => n.remove());
+    const byId = Object.fromEntries(KNOWLEDGE.map(k => [k.id, k]));
+    const col = k => KNOW_BRANCHES.find(b => b.id === k.b).col;
+    // enlaces
+    let lines = '';
+    for (const k of KNOWLEDGE) for (const r of k.req) {
+      const a = byId[r], on = owned.includes(r) && owned.includes(k.id), lit = owned.includes(r);
+      lines += `<line x1="${a.x}" y1="${a.y}" x2="${k.x}" y2="${k.y}" class="${on ? 'on' : lit ? 'lit' : ''}${k.reqAll ? ' all' : ''}" style="--c:${col(k)}"/>`;
+    }
+    svg.innerHTML = lines;
+    for (const k of KNOWLEDGE) {
+      const own = owned.includes(k.id), ready = knowReady(k, owned), can = !own && ready && pts >= k.t;
+      const n = el('button', 'knode' + (own ? ' own' : can ? ' can' : ready ? ' ready' : ' lock') + (this.knowSel === k.id ? ' sel' : '') + (k.b === 'root' ? ' root' : ''),
+        `<i class="kdot">${own ? '✔' : k.reqAll ? '⛓' : '★'.repeat(Math.min(k.t, 3))}</i><b>${k.n}</b><em>${own ? '' : k.t + ' pt' + (k.t > 1 ? 's' : '')}</em>`);
+      n.style.left = k.x + 'px'; n.style.top = k.y + 'px'; n.style.setProperty('--c', col(k));
+      n.onclick = ev => { ev.stopPropagation(); this.knowSel = k.id; Sfx.play('click'); this.showKnow(true); };
+      tree.appendChild(n);
+    }
+    // ficha del nodo seleccionado
+    const info = $('#know-info'), k = byId[this.knowSel];
+    info.classList.toggle('hidden', !k);
+    if (k) {
+      const own = owned.includes(k.id), ready = knowReady(k, owned), can = !own && ready && pts >= k.t;
+      const why = own ? 'Ya lo tienes' : !ready ? `Necesitas ${k.reqAll ? 'todos estos' : 'uno de estos'}: ${k.req.map(r => byId[r].n).join(k.reqAll ? ' y ' : ' o ')}` : pts < k.t ? `Te faltan ${k.t - pts} punto${k.t - pts > 1 ? 's' : ''}` : '';
+      info.style.setProperty('--c', col(k));
+      info.innerHTML = `<button class="x" id="ki-x">✕</button><small class="kb">${KNOW_BRANCHES.find(b => b.id === k.b).n}</small><h4 class="ol">${k.n}</h4><p>${k.d}</p>${why ? `<small class="kwhy">${why}</small>` : ''}
+        <button class="chunky ${can ? 'green' : 'grey'} small" id="ki-buy" ${can ? '' : 'disabled'}><span class="ol-s">${own ? 'Desbloqueado' : 'Desbloquear · ' + k.t + ' pt' + (k.t > 1 ? 's' : '')}</span></button>`;
+      $('#ki-x').onclick = () => { this.knowSel = null; this.showKnow(true); };
+      $('#ki-buy').onclick = () => { if (!can) return; Save.data.know.push(k.id); Save.store(); Sfx.play('buy'); this.showKnow(true); };
+    }
+    const map = $('#know-map');
+    if (!keepScroll) { map.scrollLeft = byId.r0.x - map.clientWidth / 2; map.scrollTop = byId.r0.y - map.clientHeight / 2; }
+    // arrastrar para desplazarse (ratón); en táctil el desplazamiento es nativo
+    if (!map.dataset.pan) {
+      map.dataset.pan = 1;
+      let p = null;
+      map.addEventListener('pointerdown', ev => { if (ev.pointerType === 'mouse' && !ev.target.closest('.knode')) p = { x: ev.clientX, y: ev.clientY, l: map.scrollLeft, t: map.scrollTop }; });
+      addEventListener('pointermove', ev => { if (p) { map.scrollLeft = p.l - (ev.clientX - p.x) / this.scale; map.scrollTop = p.t - (ev.clientY - p.y) / this.scale; } });
+      addEventListener('pointerup', () => { p = null; });
     }
   },
+  // ---------------- MIS POKÉMON: desbloqueos y XP ----------------
+  showTowers() {
+    this.show('towers-screen'); this.syncMeta();
+    const d = Save.data;
+    d.seenTowers = [...new Set([...d.seenTowers, ...TOWER_ORDER.filter(k => Save.towerOpen(k))])]; Save.store();
+    this.towerClass = this.towerClass || 'all';
+    if (!this.towerView) this.towerView = 'pidgey';
+    const tabs = $('#class-tabs'); tabs.innerHTML = '';
+    for (const cl of ['all', ...CLASS_ORDER]) {
+      const C = CLASSES[cl];
+      const b = el('button', 'tab' + (cl === this.towerClass ? ' on' : ''), `<span class="ol-s">${C ? C.icon + ' ' + C.n : 'Todos'}</span>`);
+      b.onclick = () => { this.towerClass = cl; this.showTowers(); };
+      tabs.appendChild(b);
+    }
+    const grid = $('#tower-grid'); grid.innerHTML = '';
+    for (const cl of CLASS_ORDER) {
+      if (this.towerClass !== 'all' && this.towerClass !== cl) continue;
+      const C = CLASSES[cl];
+      const h = el('div', 'tg-head', `<b class="ol-s">${C.icon} ${C.n}</b><small>${C.d}</small>`); h.style.setProperty('--c', C.col);
+      grid.appendChild(h);
+      for (const k of TOWER_ORDER.filter(x => TOWER_CLASS[x] === cl)) {
+        const T = TOWERS[k], open = Save.towerOpen(k), u = Save.upTiers(k);
+        const got = u.reduce((a, b) => a + b, 0);
+        const c = el('button', 'tcard' + (open ? '' : ' locked') + (k === this.towerView ? ' on' : ''),
+          `<img src="${SPR.portrait(T.evo[0])}" alt=""><b class="ol-s">${T.name}</b>${open ? `<small>${fmt(d.txp[k] || 0)} XP</small><i class="tprog"><i style="width:${got / 15 * 100}%"></i></i>` : `<small>🔒 Nivel ${TOWER_UNLOCK[k]}</small>`}`);
+        c.style.setProperty('--c', C.col);
+        c.onclick = () => { this.towerView = k; Sfx.play('click'); this.showTowers(); };
+        grid.appendChild(c);
+      }
+    }
+    const k = this.towerView, T = TOWERS[k], C = CLASSES[TOWER_CLASS[k]], open = Save.towerOpen(k), u = Save.upTiers(k), xp = d.txp[k] || 0;
+    let html = `<div class="td-top" style="--c:${C.col}"><img src="${SPR.portrait(T.evo[T.evo.length - 1])}" alt="">
+      <div><h3 class="ol">${T.name}</h3><span class="role">${C.icon} ${C.n}</span><p>${T.desc}</p></div>
+      <div class="td-xp"><small>XP de ${T.name}</small><b class="ol">${fmt(xp)}</b></div></div>`;
+    if (!open) html += `<p class="td-lock">🔒 Se desbloquea al llegar al <b>nivel de entrenador ${TOWER_UNLOCK[k]}</b> (ahora: ${d.level}).</p>`;
+    html += `<p class="td-hint">El nivel 1 de cada ruta viene de serie. Gana XP de ${T.name} usándolo en partidas.</p>`;
+    T.paths.forEach((path, p) => {
+      html += `<div class="td-path"><b class="pn ol-s">${path.name}</b><div class="td-nodes">`;
+      path.up.forEach((up, i) => {
+        const tier = i + 1, own = tier <= u[p], next = tier === u[p] + 1, cost = upgradeXp(k, i);
+        const can = open && next && xp >= cost;
+        html += `<button class="tnode${own ? ' own' : next ? ' next' : ''}${can ? ' can' : ''}${tier === 5 ? ' t5' : ''}" data-p="${p}" ${next && open ? '' : 'disabled'} title="${up[2]}">
+          <small>${tier}</small><b>${up[0]}</b><span>${up[2]}</span><em>${own ? '✔' : fmt(cost) + ' XP'}</em></button>`;
+      });
+      html += `</div></div>`;
+    });
+    $('#tower-detail').innerHTML = html;
+    $$('#tower-detail .tnode.next').forEach(b => b.onclick = () => {
+      if (!Save.buyUpgrade(k, +b.dataset.p)) { Sfx.play('deny'); this.toastMenu('Te falta XP de ' + T.name); return; }
+      Sfx.play('buy'); this.showTowers();
+    });
+  },
+  toastMenu(text) { const x = $('#tower-detail .td-xp'); x.title = text; x.classList.remove('nope'); void x.offsetWidth; x.classList.add('nope'); },
   // ---------------- PODERES ----------------
   showPowers() {
     this.show('powers-screen'); this.syncMeta();
@@ -336,11 +487,15 @@ export const UI = {
     this.mapIdx = mapIdx; this.diffKey = diffKey; this.modeKey = modeKey;
     const map = MAPS[mapIdx];
     const opts = snap ? { mode: snap.mode, hero: snap.hero, know: snap.know } : { mode: modeKey, hero: Save.data.hero, know: Save.data.know };
+    opts.unlock = Save.unlockObj();
     this.game = new Game(map, diffKey, (t, d) => this.onEvent(t, d), opts);
     if (snap) this.game.restore(snap); else Save.clearGame();
     this.startRound0 = snap ? (snap.startRound0 ?? this.game.mode.startRound ?? 0) : this.game.round;
     this.game.startRound0 = this.startRound0;
-    this.world.setMap(map);
+    this.applySettings();
+    this.world.setMap(map, Save.data.settings.quality === 'low' ? 1.1 : 1.6);
+    this.fit();
+    if (!this.game.mode.apoc) this.game.autoStart = !!Save.data.settings.autoStart;
     this.selected = null; this.placing = null; this.paused = false; this.panelSig = ''; this.abilSig = null; this.acc = 0;
     $('#abils').innerHTML = ''; $('#toasts').innerHTML = ''; $('#banner').classList.remove('show'); $('#pow-tray').classList.remove('open');
     this.show('play');
@@ -373,18 +528,34 @@ export const UI = {
     const g = this.game;
     const mk = (key, D, hk) => {
       const water = key !== 'hero' && D.water;
-      const allowed = g.allowed(key);
-      const c = el('div', 'card' + (key === 'hero' ? ' hero' : '') + (water ? ' water' : '') + (allowed ? '' : ' banned'));
+      const allowed = g.allowed(key), locked = !g.unlocked(key);
+      const c = el('div', 'card' + (key === 'hero' ? ' hero' : '') + (water ? ' water' : '') + (allowed ? '' : locked ? ' locked' : ' banned'));
+      if (key !== 'hero') c.style.setProperty('--cc', CLASSES[TOWER_CLASS[key]].col);
       c.dataset.key = key;
       if (key === 'hero') c.style.setProperty('--hc', D.col);
-      c.innerHTML = `<div class="pic"><img src="${SPR.portrait(D.evo[0])}" alt="" draggable="false"></div><span class="cn">${D.name}</span><span class="cc ol" data-cost></span><kbd>${hk}</kbd>${key === 'hero' ? '<em>HÉROE</em>' : water ? '<em>AGUA</em>' : ''}${allowed ? '' : '<i class="ban">🚫</i>'}`;
-      if (allowed) c.addEventListener('pointerdown', ev => { ev.preventDefault(); if (ev.pointerType !== 'mouse') $('#tip').classList.remove('show'); this.startPlace(key); });
+      c.innerHTML = `<div class="pic"><img src="${SPR.portrait(D.evo[0])}" alt="" draggable="false"></div><span class="cn">${D.name}</span><span class="cc ol" data-cost></span><kbd>${hk}</kbd>${key === 'hero' ? '<em>HÉROE</em>' : water ? '<em>AGUA</em>' : ''}${allowed ? '' : locked ? `<i class="ban lockv">🔒<small>Nv ${TOWER_UNLOCK[key]}</small></i>` : '<i class="ban">🚫</i>'}`;
+      c.addEventListener('pointerdown', ev => {
+        ev.preventDefault();
+        if (!allowed) { Sfx.play('deny'); this.toastSmall(locked ? `Se desbloquea en el nivel de entrenador ${TOWER_UNLOCK[key]}` : 'No disponible en este modo'); return; }
+        if (ev.pointerType !== 'mouse') {
+          // táctil: mantener pulsado muestra la ficha; arrastrar coloca el Pokémon sobre el dedo
+          $('#tip').classList.remove('show');
+          clearTimeout(this.lpT); this.lpT = setTimeout(() => this.tip(key, c), 450);
+          this.drag = { touch: true, key, x: ev.clientX, y: ev.clientY };
+        } else this.drag = { touch: false, key };
+        this.startPlace(key);
+      });
       c.addEventListener('pointerenter', ev => { if (ev.pointerType === 'mouse') this.tip(key, c); });
       c.addEventListener('pointerleave', () => $('#tip').classList.remove('show'));
       box.appendChild(c);
     };
     mk('hero', g.heroDef(), 'Z');
-    TOWER_ORDER.forEach((k, i) => mk(k, TOWERS[k], SHOP_KEYS[i]));
+    for (const cl of CLASS_ORDER) {
+      const C = CLASSES[cl];
+      const h = el('div', 'shop-head', `<span>${C.icon}</span><b class="ol-s">${C.n}</b>`); h.style.setProperty('--c', C.col);
+      box.appendChild(h);
+      TOWER_ORDER.forEach((k, i) => { if (TOWER_CLASS[k] === cl) mk(k, TOWERS[k], SHOP_KEYS[i]); });
+    }
     this.updateShop();
   },
   buildPowers() {
@@ -406,9 +577,9 @@ export const UI = {
     const t = $('#tip');
     const dt = D.base.dtype;
     const cat = key === 'hero' ? 'Héroe · ' + D.role : TOWER_CAT[key];
-    t.innerHTML = `<b class="ol">${D.name}</b> <small class="cat" style="--c:${key === 'hero' ? D.col : CAT_COL[cat]}">${cat}</small><p>${D.desc}</p>${dt ? `<small>Daño: ${DTYPE_NAMES[dt]}</small>` : ''}${this.game.allowed(key) ? '' : '<small class="warn">No disponible en este modo</small>'}<div class="evo">${[...new Set(D.evo)].map(d => `<img src="${SPR.portrait(d)}" alt="">`).join('<span>›</span>')}</div>`;
+    t.innerHTML = `<b class="ol">${D.name}</b> <small class="cat" style="--c:${key === 'hero' ? D.col : CAT_COL[cat]}">${cat}</small><p>${D.desc}</p>${dt ? `<small>Daño: ${DTYPE_NAMES[dt]}</small>` : ''}${key !== 'hero' ? `<small class="cls" style="--c:${CLASSES[TOWER_CLASS[key]].col}">${CLASSES[TOWER_CLASS[key]].icon} ${CLASSES[TOWER_CLASS[key]].n}</small>` : ''}${!this.game.unlocked(key) ? `<small class="warn">🔒 Se desbloquea en el nivel de entrenador ${TOWER_UNLOCK[key]}</small>` : this.game.allowed(key) ? '' : '<small class="warn">No disponible en este modo</small>'}<div class="evo">${[...new Set(D.evo)].map(d => `<img src="${SPR.portrait(d)}" alt="">`).join('<span>›</span>')}</div>`;
     const r = card.getBoundingClientRect(), sr = $('#stage').getBoundingClientRect();
-    t.style.top = Math.min(640 - 200, (r.top - sr.top) / this.scale) + 'px';
+    t.style.top = Math.max(10, Math.min(this.view.fh - 220, (r.top - sr.top) / this.scale)) + 'px';
     t.classList.add('show');
   },
   updateShop() {
@@ -485,6 +656,7 @@ export const UI = {
         let btn;
         if (s.why === 'max') btn = `<div class="up max"><b class="ol">¡RUTA COMPLETA!</b></div>`;
         else if (s.why === 'lock') btn = `<div class="up locked"><b>🔒 ${path.up[tier][0]}</b><small>Ruta bloqueada</small></div>`;
+        else if (s.why === 'xp') btn = `<div class="up locked xp"><b>🔒 ${path.up[tier][0]}</b><small>Desbloquéala con XP en «Mis Pokémon» (${fmt(upgradeXp(t.key, tier))} XP)</small></div>`;
         else {
           const nextStage = this.stageAfter(t, i);
           const evoImg = nextStage !== stg ? `<img class="evo-pic" src="${SPR.portrait(D.evo[nextStage])}" alt="" title="Evoluciona">` : '';
@@ -638,8 +810,16 @@ export const UI = {
     }
     d.best[g.map.id] = Math.max(d.best[g.map.id] || 0, g.round);
     d.coins += coins;
+    // XP de cada Pokémon usado: una base por ronda jugada + su parte de las derrotas
+    const pops = {};
+    for (const t of g.towers) if (!t.hero) pops[t.key] = (pops[t.key] || 0) + t.pops + 1;
+    const tot = Object.values(pops).reduce((a, b) => a + b, 0) || 1;
+    const txp = Object.entries(pops).map(([k, p]) => [k, Math.round((played * 5 + p / tot * played * 30) * (win ? 1.25 : 1))]).sort((a, b) => b[1] - a[1]);
+    for (const [k, v] of txp) d.txp[k] = (d.txp[k] || 0) + v;
+    const lv0 = d.level;
     const ups = Save.addXp(xp);
-    return { xp, coins, ups, firstMedal };
+    const newMons = TOWER_ORDER.filter(k => TOWER_UNLOCK[k] > lv0 && TOWER_UNLOCK[k] <= d.level);
+    return { xp, coins, ups, firstMedal, txp, newMons };
   },
   endScreen(win) {
     const g = this.game;
@@ -647,21 +827,39 @@ export const UI = {
     $('#end-title').textContent = win ? '¡VICTORIA!' : 'DERROTA';
     $('#end-text').textContent = win ? `Has defendido ${g.map.n} en ${g.diff.n}${g.modeKey !== 'standard' ? ' (' + g.mode.n + ')' : ''}.` : `Los enemigos han arrasado ${g.map.n} en la ronda ${g.round}.`;
     $('#end-rewards').innerHTML = r ? `<div class="rw"><span class="rxp">+${fmt(r.xp)} EXP</span><span class="rco"><i class="pcoin"></i>+${fmt(r.coins)}</span></div>
-      ${r.firstMedal ? '<p class="rmed">🏅 ¡Medalla nueva! (Pokémonedas x2)</p>' : ''}${r.ups ? `<p class="rlv">⭐ ¡Nivel de entrenador ${Save.data.level}! +${r.ups} punto${r.ups > 1 ? 's' : ''} de Conocimiento</p>` : ''}` : '';
+      ${r.firstMedal ? '<p class="rmed">🏅 ¡Medalla nueva! (Pokémonedas x2)</p>' : ''}${r.ups ? `<p class="rlv">⭐ ¡Nivel de entrenador ${Save.data.level}! +${r.ups} punto${r.ups > 1 ? 's' : ''} de Conocimiento</p>` : ''}
+      ${r.txp.length ? `<div class="rtxp">${r.txp.slice(0, 5).map(([k, v]) => `<span><img src="${SPR.portrait(TOWERS[k].evo[0])}" alt=""><b>+${fmt(v)}</b></span>`).join('')}<small>XP de Pokémon</small></div>` : ''}
+      ${r.newMons.length ? `<p class="rnew">🔓 ¡Nuevo${r.newMons.length > 1 ? 's' : ''} Pokémon: ${r.newMons.map(k => TOWERS[k].name).join(', ')}!</p>` : ''}` : '';
     $('#end').classList.toggle('win', win);
     $('#end-free').style.display = win ? '' : 'none';
     this.modal('#end');
   },
   // ---------------- ENTRADA ----------------
   local(ev) {
-    const r = $('#fx').getBoundingClientRect();
-    const sx = (ev.clientX - r.left) / r.width * W, sy = (ev.clientY - r.top) / r.height * H;
+    const r = $('#fx').getBoundingClientRect(), v = this.view;
+    const sx = (ev.clientX - r.left) / r.width * v.fw - v.ox, sy = (ev.clientY - r.top) / r.height * v.fh - v.oy;
     const inside = sx >= 0 && sy >= 0 && sx <= W && sy <= H;
     return { sx, sy, inside, x: sx, y: sy };
   },
   bindInput() {
     const cv = $('#fx');
-    document.addEventListener('pointermove', ev => { if (!this.game) return; const m = this.local(ev); this.mouse = m.inside ? m : null; });
+    const TOUCH_OFF = 48;
+    document.addEventListener('pointermove', ev => {
+      if (!this.game) return;
+      const m = this.local(ev);
+      const d = this.drag;
+      if (d && d.touch) {
+        if (Math.hypot(ev.clientX - d.x, ev.clientY - d.y) > 12) { clearTimeout(this.lpT); $('#tip').classList.remove('show'); d.moved = true; }
+        // el Pokémon se dibuja por encima del dedo para poder ver dónde cae
+        if (d.moved && Save.data.settings.touchOffset) { m.y -= TOUCH_OFF; m.inside = m.inside && m.y >= 0; this.touchOff = TOUCH_OFF; }
+      }
+      this.mouse = m.inside ? m : null;
+      // PC: alcance al pasar el ratón por encima
+      if (ev.pointerType === 'mouse' && !this.placing) {
+        this.hover = m.inside ? this.pickTower(m.sx, m.sy) : null;
+        $('#fx').style.cursor = this.hover ? 'pointer' : '';
+      }
+    });
     cv.addEventListener('pointerdown', ev => {
       if (!this.game || this.paused) return;
       $('#pow-tray').classList.remove('open');
@@ -670,9 +868,13 @@ export const UI = {
       this.select(this.pickTower(m.sx, m.sy));
     });
     document.addEventListener('pointerup', ev => {
+      clearTimeout(this.lpT);
+      const d = this.drag; this.drag = null; this.touchOff = 0;
+      if (d && d.touch && !d.moved && $('#tip').classList.contains('show')) setTimeout(() => $('#tip').classList.remove('show'), 1800);
       if (!this.game || !this.placing || this.paused) return;
       const m = this.local(ev);
-      if (m.inside) this.tryPlace(m.x, m.y);
+      if (d && d.touch && d.moved && Save.data.settings.touchOffset) m.y -= TOUCH_OFF;
+      if (m.inside && m.y >= 0) this.tryPlace(m.x, m.y);
     });
     cv.addEventListener('contextmenu', ev => { ev.preventDefault(); this.placing = null; this.select(null); this.updateShop(); });
     $('#panel').addEventListener('click', ev => { const b = ev.target.closest('[data-act]'); if (b) this.panelAction(b.dataset.act, b.dataset); });
@@ -726,7 +928,9 @@ export const UI = {
       if (n >= 12) this.acc = 0;
     }
     if (this.world) this.world.render(t / 1000);
-    this.over.draw(g, this);
+    this.over.draw(g, this, dt);
+    const sh = this.over.shake;
+    $('#world').style.transform = sh.x || sh.y ? `translate(${sh.x}px,${sh.y}px)` : '';
     this.hudTick = (this.hudTick || 0) + dt;
     if (this.hudTick > 0.1) {
       this.hudTick = 0;

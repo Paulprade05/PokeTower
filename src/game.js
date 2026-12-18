@@ -1,4 +1,4 @@
-import { W, H, SPD_UNIT, ENEMIES, ENEMY_ORDER, TOWERS, TOWER_CAT, HEROES, HERO_XP, heroStage, DIFFS, MODES, getRound, blimpHpMul, popCashMul } from './data.js';
+import { W, H, SPD_UNIT, ENEMIES, ENEMY_ORDER, TOWERS, TOWER_CAT, TOWER_CLASS, HEROES, HERO_XP, heroStage, DIFFS, MODES, getRound, blimpHpMul, popCashMul } from './data.js';
 // ====== Motor del juego ======
 export const PATH_W = 40, TOWER_R = 15;
 export const ADD_KEYS = new Set(['dmg', 'pierce', 'range', 'count', 'blast', 'bpierce', 'moab', 'cer', 'chain', 'income', 'frags', 'fragDmg', 'flameDmg', 'spread', 'life', 'bPierce', 'bDmg', 'bMoab', 'bPop', 'incMul', 'bDisc', 'heal', 'bRange', 'dot', 'knock', 'bounty']);
@@ -42,13 +42,16 @@ export class Game {
     this.diff = Object.assign({}, D, { rounds: M.rounds || D.rounds, cost: D.cost * (M.cost || 1) });
     this.ev = events || (() => {});
     this.paths = map.paths.map(p => buildPath(M.reverse ? p.slice().reverse() : p));
-    this.money = M.money || D.start + (this.k('e1') ? 200 : 0);
+    // desbloqueos del jugador (sin ellos, todo disponible: pruebas y compatibilidad)
+    this.unl = opts.unlock || null;
+    this.money = M.money || D.start + (this.k('e1') ? 200 : 0) + (this.k('r0') ? 100 : 0);
     this.lives = M.lives || D.lives + (this.k('d1') ? 15 : 0);
     this.maxLives = this.lives;
     this.cashMul = (M.noIncome ? 0 : M.cash || 1);
     this.freeUsed = false; this.boostT = 0;
     this.round = M.startRound || 0; this.roundActive = false; this.roundTime = 0;
     this.enemies = []; this.towers = []; this.projs = []; this.fx = []; this.piles = []; this.texts = []; this.coins = [];
+    this.hits = []; // impactos para efectos visuales (los consume el render; tope para modo sin pantalla)
     this.queue = []; this.time = 0; this.speed = 1; this.autoStart = false;
     this.ids = 1; this.pathToggle = 0; this.over = false; this.won = false; this.freeplay = false;
     this.seen = new Set(); this.bPop = 0; this.totalPops = 0;
@@ -61,13 +64,14 @@ export class Game {
   costOf(key, x = -999, y = -999) {
     if (key === 'hero') return this.heroCost();
     if (key === 'pidgey' && this.k('d2') && !this.freeUsed) return 0;
-    return this.price(TOWERS[key].cost, x, y);
+    const cl = TOWER_CLASS[key];
+    const disc = (cl === 'support' && this.k('x2') ? 0.9 : 1) * (cl === 'basic' && this.k('x4') ? 0.92 : 1);
+    return this.price(TOWERS[key].cost * disc, x, y);
   }
-  allowed(key) {
-    if (key === 'hero') return true;
-    const c = this.mode.cats;
-    return !c || c.includes(TOWER_CAT[key]);
-  }
+  unlocked(key) { return key === 'hero' || !this.unl || this.unl.towers.includes(key); }
+  banned(key) { const c = this.mode.classes; return key !== 'hero' && !!c && !c.includes(TOWER_CLASS[key]); }
+  allowed(key) { return this.unlocked(key) && !this.banned(key); }
+  upLimit(key, p) { const u = this.unl && this.unl.ups[key]; return u ? u[p] : 5; }
   // ---------- utilidades ----------
   price(base, x, y) { return round5(base * this.diff.cost * (1 - this.discountAt(x, y))); }
   discountAt(x, y) {
@@ -150,6 +154,10 @@ export class Game {
     if (this.k('e3') && s.income) s.incMul = (s.incMul || 0) + 0.1;
     if (this.mode.noFarm) { s.income = 0; s.abilities = s.abilities.filter(a => a.t !== 'cash'); }
     if (this.k('h4')) s.abilities = s.abilities.map(a => ({ ...a, cd: a.cd * 0.9 }));
+    const cl = t.hero ? null : TOWER_CLASS[t.key];
+    if (this.k('x1') && cl === 'tactic' && s.range < 9000) s.range *= 1.1;
+    if (this.k('x3') && cl === 'mystic' && attacks) s.rate *= 0.92;
+    if (this.k('x5') && attacks) { if (s.pierce) s.pierce += 1; if (s.range < 9000) s.range *= 1.05; }
     return s;
   }
   stage(t) {
@@ -217,6 +225,7 @@ export class Game {
     const used = nt.filter(v => v > 0).length, big = nt.filter(v => v > 2).length;
     if (used > 2 || big > 1) return { ok: false, why: 'lock' };
     const u = D.paths[p].up[cur];
+    if (cur + 1 > this.upLimit(t.key, p)) return { ok: false, why: 'xp', u, cost: this.price(u[1], t.x, t.y) };
     const cost = this.price(u[1], t.x, t.y);
     return { ok: this.money >= cost, why: this.money >= cost ? '' : 'money', cost, u };
   }
@@ -331,6 +340,7 @@ export class Game {
     if (st) { if (E.blimp) d += st.moab || 0; if (e.t === 'c') d += st.cer || 0; }
     if (d <= 0) return true;
     e.rgT = 0; e.flash = 0.08;
+    if (this.hits.length < 400) this.hits.push({ x: e.x, y: e.y, d, dt: dtype, big: !!E.blimp || e.t === 'c', col: E.col });
     this.popLayers(e, d, tw);
     return true;
   }
@@ -340,10 +350,10 @@ export class Game {
       d -= e.hp;
       this.onPop(e, tw);
       const ch = ENEMIES[e.t].ch;
-      if (!ch.length) { e.dead = true; this.fx.push({ type: 'pop', x: e.x, y: e.y, life: 0.25, max: 0.25 }); return; }
-      if (ch.length === 1) { e.t = ch[0]; e.hp = this.hpOf(e.t, e.fort); continue; }
+      if (!ch.length) { e.dead = true; this.fx.push({ type: 'pop', x: e.x, y: e.y, life: 0.25, max: 0.25, col: ENEMIES[e.t].col }); return; }
+      if (ch.length === 1) { if (this.hits.length < 400) this.hits.push({ x: e.x, y: e.y, pop: true, col: ENEMIES[e.t].col }); e.t = ch[0]; e.hp = this.hpOf(e.t, e.fort); continue; }
       e.dead = true;
-      this.fx.push({ type: 'pop', x: e.x, y: e.y, life: 0.3, max: 0.3, big: ENEMIES[e.t].blimp });
+      this.fx.push({ type: 'pop', x: e.x, y: e.y, life: ENEMIES[e.t].blimp ? 0.6 : 0.3, max: ENEMIES[e.t].blimp ? 0.6 : 0.3, big: ENEMIES[e.t].blimp, col: ENEMIES[e.t].col });
       const isDDT = e.t === 'D';
       const kids = ch.map((ct, i) => {
         const k = this.mkEnemy(ct, e.pi, Math.max(0, e.s - i * 7), isDDT || (e.camo && !ENEMIES[e.t].blimp), isDDT || e.regrow, e.fort);
