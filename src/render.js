@@ -110,7 +110,7 @@ export class Overlay {
       const k = p.life / p.max, q = this.P(p.x, p.y, p.h);
       c.globalAlpha = Math.min(1, k * 1.6);
       if (p.kind === 'num') {
-        c.font = `${p.size}px "Lilita One", Fredoka, system-ui`; c.textAlign = 'center';
+        c.font = `${p.size}px "Jersey 10", system-ui`; c.textAlign = 'center';
         c.lineWidth = 4; c.strokeStyle = '#1a1206'; c.strokeText(p.s, q.x, q.y); c.fillStyle = p.col; c.fillText(p.s, q.x, q.y);
       } else if (p.kind === 'smoke') {
         c.fillStyle = p.col; c.beginPath(); c.arc(q.x, q.y, p.size, 0, 7); c.fill();
@@ -161,7 +161,7 @@ export class Overlay {
     for (const p of g.projs) this.proj(c, p);
     for (const f of g.fx) this.effect(c, f, T);
     this.drawParts(c);
-    c.font = '18px "Lilita One", Fredoka, system-ui'; c.textAlign = 'center';
+    c.font = '18px "Jersey 10", system-ui'; c.textAlign = 'center';
     for (const t of g.texts) {
       const p = this.P(t.x, t.y, 20);
       c.globalAlpha = Math.min(1, t.life * 2);
@@ -219,7 +219,7 @@ export class Overlay {
     if (!ok) { c.fillStyle = '#ffd34a'; c.beginPath(); c.arc(p.x, p.y - 8, 13, 0, 7); c.fill(); }
     const label = t.hero ? 'Nv ' + t.level : (t.tiers[0] || t.tiers[1] || t.tiers[2]) ? t.tiers.join('-') : '';
     if (label) {
-      c.font = `${Math.round(12 * p.s)}px "Lilita One", Fredoka, system-ui`; c.textAlign = 'center';
+      c.font = `${Math.round(12 * p.s)}px "Jersey 10", system-ui`; c.textAlign = 'center';
       c.lineWidth = 3.5; c.strokeStyle = '#111'; c.strokeText(label, p.x, p.y + 18 * p.s);
       c.fillStyle = t.hero ? D.col : maxT >= 5 ? '#ffd84a' : '#fff'; c.fillText(label, p.x, p.y + 18 * p.s);
     }

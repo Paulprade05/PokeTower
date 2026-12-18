@@ -569,7 +569,7 @@ function cloudTexture() {
 // ---------- mundo ----------
 export class World3D {
   constructor(canvas) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     // el mapa es estático: la sombra se calcula una vez por mapa, no en cada frame
@@ -840,7 +840,7 @@ export class World3D {
 // ---------- miniaturas de mapas (render real de la escena) ----------
 const thumbCache = {};
 let thumbWorld = null;
-export function mapThumb(map, w = 480, h = 307) {
+export function mapThumb(map, w = 240, h = 154) {
   const key = map.id + ':' + w;
   if (thumbCache[key]) return thumbCache[key];
   if (!thumbWorld) thumbWorld = new World3D(document.createElement('canvas'));
@@ -848,7 +848,7 @@ export function mapThumb(map, w = 480, h = 307) {
   thumbWorld.renderer.setPixelRatio(1); thumbWorld.renderer.setSize(w, h, false);
   thumbWorld.setMap(map, 1, false);
   thumbWorld.render(2.5);
-  const url = thumbWorld.renderer.domElement.toDataURL('image/jpeg', 0.86);
+  const url = thumbWorld.renderer.domElement.toDataURL('image/png');
   thumbWorld.dispose();
   return (thumbCache[key] = url);
 }

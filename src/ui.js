@@ -168,7 +168,8 @@ export const UI = {
     this.scale = s; this.compact = compact;
     const q = this.quality();
     const dpr = s * (devicePixelRatio || 1);
-    const pr = Math.min(q === 'high' ? 2 : q === 'mid' ? 1.25 : 0.85, dpr);
+    // estilo píxel: el mapa 3D se dibuja a ~2 unidades de juego por píxel (como los sprites) y se amplía sin suavizar
+    const pr = (q === 'low' ? 0.42 : 0.5) / z;
     if (this.world) { this.world.setView(gw, gh, fw, fh); this.world.camShift(ox - (gw - W) / 2, oy - (gh - H) / 2); this.world.resize(pr); }
     this.over.resize(Math.min(q === 'high' ? 2 : q === 'mid' ? 1.5 : 1, dpr), gw, gh, z, ox, oy);
     this.repage();
@@ -284,7 +285,7 @@ export const UI = {
     let i = (Math.random() * MAPS.length) | 0, flip = false;
     const step = () => {
       if ($('#menu').classList.contains('hidden')) return;
-      const url = this.three.mapThumb(MAPS[i % MAPS.length], 1000, 640);
+      const url = this.three.mapThumb(MAPS[i % MAPS.length], 500, 320);
       const a = flip ? $('#bgA') : $('#bgB'), b = flip ? $('#bgB') : $('#bgA');
       a.style.backgroundImage = `url(${url})`; a.classList.add('in'); b.classList.remove('in');
       flip = !flip; i++;
