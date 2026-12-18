@@ -1,7 +1,7 @@
 // ====== Mapa 3D (Three.js) en vista cenital: terreno, camino, agua, lava, puentes, decorado, luces y partículas ======
 import * as THREE from 'three';
 import { W, H, seededRand, VIEW_MX as MX, VIEW_MY as MY } from './data.js';
-import { buildPath, distSeg, PATH_W } from './game.js';
+import { buildPath, distSeg, PATH_W, mapProps } from './game.js';
 
 const HW = W / 2, HH = H / 2;
 // márgenes decorados alrededor del área jugable (pantallas más anchas/altas que 1000x640)
@@ -267,6 +267,7 @@ function geo(name) {
     capsule: () => new THREE.CapsuleGeometry(1, 1.4, 4, 8),
     octa: () => new THREE.OctahedronGeometry(1, 0),
     tuft: () => new THREE.ConeGeometry(1, 1, 4),
+    prism: () => new THREE.CylinderGeometry(1, 1, 1, 3).rotateX(-Math.PI / 2),
   }[name]();
   return (GEO[name] = g);
 }
@@ -370,6 +371,178 @@ function pokeCenter(S, x, y, rx, ry) {
   g.position.set(x - HW, 0, y - HH);
   S.add(g);
 }
+// ---------- construcciones y detalles: dan vida al mapa ----------
+// coloca una pieza con desplazamiento local (lx a lo ancho, ly a lo hondo) girada 'a'
+function part(B, key, g, m, cx, cy, a, lx, ly, h, sx, sy, sz, col, rx = 0, rz = 0) {
+  const c = Math.cos(a), s = Math.sin(a);
+  B.add(key, g, m, cx + lx * c - ly * s, h, cy + lx * s + ly * c, sx, sy, sz, rx, -a, rz, col);
+}
+const pick = (rnd, arr) => arr[(rnd() * arr.length) | 0];
+const WALLS = [0xf2e6d0, 0xe8dcc8, 0xd9c7ad, 0xf6efe2, 0xe2d6c6];
+const ROOFS = [0xd8543a, 0x3a6fd8, 0x4f9a4a, 0x8a5ad6, 0xe8a23a, 0xc43c5a];
+function house(B, x, y, r, rnd, o = {}) {
+  const a = (((rnd() * 4) | 0) * Math.PI) / 2 + (rnd() - 0.5) * 0.25;
+  const w = r * 1.5, d = r * 1.1, h = r * 0.62;
+  const wall = o.wall || pick(rnd, WALLS), roof = o.roof || pick(rnd, ROOFS);
+  const dark = new THREE.Color(roof).multiplyScalar(0.62).getHex(), lite = new THREE.Color(roof).lerp(new THREE.Color(0xffffff), 0.12).getHex();
+  // patio y camino de entrada
+  if (!o.noYard) {
+    part(B, 'yard', geo('box'), mat('flat'), x, y, a, 0, d * 0.95, 0.4, r * 0.34, 0.6, d * 0.9, o.path || 0xd9bf8a);
+    for (const s of [-1, 1]) part(B, 'box', geo('box'), mat('flat'), x, y, a, s * w * 0.62, d * 0.15, 3.5, 2, 7, d * 1.3, o.fence || 0xe8e0d0);
+  }
+  part(B, 'box', geo('box'), mat('flat'), x, y, a, 0, 0, h / 2, w, h, d, wall);
+  // tejado a dos aguas: un faldón claro y otro oscuro para que se lea desde arriba
+  const sl = 0.55, half = w * 0.56;
+  part(B, 'box', geo('box'), mat('flat'), x, y, a, -half / 2 * Math.cos(sl), 0, h + half / 2 * Math.sin(sl), half * 1.02, 2.2, d * 1.18, lite, 0, sl);
+  part(B, 'box', geo('box'), mat('flat'), x, y, a, half / 2 * Math.cos(sl), 0, h + half / 2 * Math.sin(sl), half * 1.02, 2.2, d * 1.18, dark, 0, -sl);
+  part(B, 'box', geo('box'), mat('flat'), x, y, a, 0, 0, h + half * Math.sin(sl) + 0.6, 2.6, 2.6, d * 1.2, new THREE.Color(roof).multiplyScalar(0.45).getHex());
+  part(B, 'box', geo('box'), mat('flat'), x, y, a, w * 0.24, -d * 0.18, h + r * 0.48, r * 0.18, r * 0.5, r * 0.18, 0x8a6a5a);
+  part(B, 'box', geo('box'), mat('flat'), x, y, a, 0, d / 2 + 0.6, h * 0.34, r * 0.26, h * 0.68, 1.2, 0x6a4422);
+  for (const s of [-1, 1]) part(B, 'win', geo('box'), mat('glow'), x, y, a, s * w * 0.3, d / 2 + 0.6, h * 0.55, r * 0.22, r * 0.18, 1, o.night ? 0xffd27a : 0x9fd8ff);
+  if (o.snow) for (const s of [-1, 1]) part(B, 'box', geo('box'), mat('flat'), x, y, a, s * half / 2 * Math.cos(sl), 0, h + half / 2 * Math.sin(sl) + 1.4, half * 0.8, 1.2, d * 1.1, 0xffffff, 0, -s * sl);
+}
+function hut(B, x, y, r, rnd, roof = 0xd8b46a) {
+  B.add('cyl', geo('cyl'), mat('flat'), x, r * 0.35, y, r * 0.75, r * 0.7, r * 0.75, 0, 0, 0, 0xb08858);
+  B.add('cone', geo('cone'), mat('flat'), x, r * 0.95, y, r * 1.05, r * 0.75, r * 1.05, 0, rnd() * 6, 0, roof);
+  B.add('box', geo('box'), mat('flat'), x, r * 0.22, y + r * 0.74, r * 0.3, r * 0.42, 1.2, 0, 0, 0, 0x4a3018);
+}
+function tent(B, x, y, r, rnd) {
+  const a = rnd() * 6.28, col = pick(rnd, [0xe8762a, 0x3a8fd8, 0x4fae4a, 0xd84a5a, 0xe8c23a]);
+  part(B, 'prism', geo('prism'), mat('flat'), x, y, a, 0, 0, r * 0.32, r * 0.75, r * 0.45, r * 1.3, col);
+  part(B, 'prism', geo('prism'), mat('flat'), x, y, a, 0, r * 0.66, r * 0.2, r * 0.28, r * 0.25, 0.8, 0x3a2a1c);
+  campfire(B, x + Math.cos(a) * r * 1.1, y + Math.sin(a) * r * 1.1, r * 0.35, rnd);
+}
+function campfire(B, x, y, r, rnd) {
+  for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28; B.add('pebble', geo('pebble'), mat('flat'), x + Math.cos(a) * r, r * 0.15, y + Math.sin(a) * r, r * 0.28, r * 0.2, r * 0.28, 0, rnd() * 6, 0, 0x8a8478); }
+  for (let i = 0; i < 3; i++) B.add('box', geo('box'), mat('flat'), x, r * 0.15, y, r * 1.3, r * 0.15, r * 0.15, 0, i * 1.05, 0, 0x5a3a1c);
+  B.add('flame', geo('cone'), mat('glow'), x, r * 0.45, y, r * 0.45, r * 0.8, r * 0.45, 0, 0, 0, 0xff8a2a);
+  B.add('flame', geo('cone'), mat('glow'), x, r * 0.4, y, r * 0.25, r * 0.5, r * 0.25, 0, 0, 0, 0xffe066);
+}
+function well(B, x, y, r, rnd) {
+  B.add('cyl', geo('cyl'), mat('flat'), x, r * 0.22, y, r * 0.6, r * 0.45, r * 0.6, 0, 0, 0, 0x9a9284);
+  B.add('scyl', geo('cyl'), mat('smooth'), x, r * 0.46, y, r * 0.45, 0.5, r * 0.45, 0, 0, 0, 0x2a5a9a);
+  const a = rnd() * 3;
+  for (const s of [-1, 1]) part(B, 'box', geo('box'), mat('flat'), x, y, a, s * r * 0.55, 0, r * 0.55, r * 0.08, r * 1.1, r * 0.08, 0x6a4422);
+  part(B, 'prism', geo('prism'), mat('flat'), x, y, a + Math.PI / 2, 0, 0, r * 1.18, r * 0.45, r * 0.25, r * 1.4, 0xc0503a);
+}
+function igloo(B, x, y, r, rnd) {
+  B.add('sblob', geo('blob'), mat('smooth'), x, 0, y, r * 0.95, r * 0.75, r * 0.95, 0, rnd() * 6, 0, 0xcfe2f4);
+  const a = rnd() * 6.28;
+  part(B, 'scyl', geo('cyl'), mat('smooth'), x, y, a, 0, r * 0.85, r * 0.18, r * 0.35, r * 0.5, r * 0.35, 0xe2eef8, Math.PI / 2);
+  part(B, 'box', geo('box'), mat('flat'), x, y, a, 0, r * 1.1, r * 0.14, r * 0.3, r * 0.28, 0.6, 0x3a4a5a);
+}
+function snowman(B, x, y, r) {
+  B.add('sblob', geo('blob'), mat('smooth'), x, r * 0.35, y, r * 0.45, r * 0.4, r * 0.45, 0, 0, 0, 0xffffff);
+  B.add('sblob', geo('blob'), mat('smooth'), x, r * 0.85, y, r * 0.32, r * 0.3, r * 0.32, 0, 0, 0, 0xffffff);
+  B.add('cone', geo('cone'), mat('flat'), x + r * 0.3, r * 0.9, y, r * 0.06, r * 0.3, r * 0.06, 0, 0, -Math.PI / 2, 0xff7a2a);
+  B.add('cyl', geo('cyl'), mat('flat'), x, r * 1.2, y, r * 0.2, r * 0.25, r * 0.2, 0, 0, 0, 0x2a2a34);
+}
+function crates(B, x, y, r, rnd) {
+  const n = 2 + ((rnd() * 2) | 0), a = rnd() * 6.28;
+  for (let i = 0; i < n; i++) { const s = r * (0.45 + rnd() * 0.15); part(B, 'box', geo('box'), mat('flat'), x, y, a, (i - n / 2) * r * 0.5, (rnd() - 0.5) * r * 0.4, s / 2, s, s, s, pick(rnd, [0xb8864a, 0xa8763a, 0xc89a5a]), 0, (rnd() - 0.5) * 0.2); }
+  if (rnd() < 0.6) part(B, 'box', geo('box'), mat('flat'), x, y, a, 0, 0, r * 0.72, r * 0.42, r * 0.42, r * 0.42, 0xb8864a);
+}
+function barrels(B, x, y, r, rnd) {
+  for (let i = 0; i < 3; i++) { const a = i * 2.1 + rnd(); B.add('cyl', geo('cyl'), mat('flat'), x + Math.cos(a) * r * 0.35, r * 0.3, y + Math.sin(a) * r * 0.35, r * 0.24, r * 0.6, r * 0.24, 0, 0, 0, pick(rnd, [0x8a5a30, 0x7a4a28, 0x5a7a4a])); }
+}
+function boulder(B, th, x, y, r, rnd) {
+  rock(B, th, x, y, r * 0.95, r * 0.85, rnd);
+  for (let i = 0; i < 4; i++) { const a = rnd() * 6.28; B.add('blob', geo('blob'), mat('flat'), x + Math.cos(a) * r * 0.35, r * 0.55, y + Math.sin(a) * r * 0.3, r * 0.3, r * 0.12, r * 0.3, 0, rnd() * 6, 0, 0x5a9a3a); }
+}
+function ruins(B, x, y, r, rnd, col = 0xd8ccb4) {
+  for (let i = 0; i < 4; i++) {
+    const a = i * 1.57 + 0.4, h = r * (0.4 + rnd() * 1.1);
+    B.add('cyl', geo('cyl'), mat('flat'), x + Math.cos(a) * r * 0.6, h / 2, y + Math.sin(a) * r * 0.6, r * 0.16, h, r * 0.16, 0, 0, 0, col);
+  }
+  B.add('box', geo('box'), mat('flat'), x + r * 0.1, r * 0.1, y - r * 0.1, r * 0.9, r * 0.2, r * 0.3, 0, rnd() * 3, 0.1, col);
+  B.add('box', geo('box'), mat('flat'), x, r * 0.04, y, r * 1.5, r * 0.08, r * 1.5, 0, 0.3, 0, new THREE.Color(col).multiplyScalar(0.8).getHex());
+}
+function minecart(B, x, y, r, rnd) {
+  const a = rnd() * 6.28;
+  for (const s of [-1, 1]) part(B, 'box', geo('box'), mat('flat'), x, y, a, 0, s * r * 0.3, 0.6, r * 2.6, 1, r * 0.08, 0x6a6a72);
+  for (let i = -3; i <= 3; i++) part(B, 'box', geo('box'), mat('flat'), x, y, a, i * r * 0.38, 0, 0.4, r * 0.12, 0.8, r * 0.8, 0x6a4422);
+  part(B, 'box', geo('box'), mat('flat'), x, y, a, 0, 0, r * 0.4, r * 0.9, r * 0.5, r * 0.6, 0x8a8a94);
+  part(B, 'blob2', geo('blob2'), mat('flat'), x, y, a, 0, 0, r * 0.68, r * 0.38, r * 0.18, r * 0.25, 0xb68cff);
+}
+function statue(B, x, y, r, dark) {
+  B.add('box', geo('box'), mat('flat'), x, r * 0.25, y, r * 0.9, r * 0.5, r * 0.9, 0, 0.785, 0, dark ? 0x4a4458 : 0xc8c0b0);
+  B.add('sblob', geo('blob'), mat('smooth'), x, r * 0.85, y, r * 0.42, r * 0.42, r * 0.42, 0, 0, 0, 0xe3350d);
+  B.add('scyl', geo('cyl'), mat('smooth'), x, r * 0.85, y, r * 0.43, r * 0.08, r * 0.43, 0, 0, 0, 0x1a1a1a);
+}
+function car(B, x, y, r, rnd) {
+  const a = rnd() < 0.5 ? 0 : Math.PI / 2, col = pick(rnd, [0xd84a3a, 0x3a7ad8, 0xf2c23a, 0xf4f4f4, 0x4aae5a]);
+  part(B, 'box', geo('box'), mat('flat'), x, y, a, 0, 0, r * 0.22, r * 1.5, r * 0.3, r * 0.75, col);
+  part(B, 'box', geo('box'), mat('flat'), x, y, a, -r * 0.05, 0, r * 0.5, r * 0.8, r * 0.28, r * 0.68, 0x9fc8e8);
+}
+function mushrooms(B, x, y, r, rnd) {
+  for (let i = 0; i < 4; i++) {
+    const a = rnd() * 6.28, d = i ? r * 0.55 : 0, s = r * (0.25 + rnd() * 0.2), px = x + Math.cos(a) * d, py = y + Math.sin(a) * d;
+    B.add('cyl', geo('cyl'), mat('flat'), px, s * 0.5, py, s * 0.3, s, s * 0.3, 0, 0, 0, 0xf2ead8);
+    B.add('sblob', geo('blob'), mat('smooth'), px, s * 1.05, py, s * 0.85, s * 0.45, s * 0.85, 0, 0, 0, pick(rnd, [0xd8443a, 0xe8762a, 0x8a5ad6]));
+  }
+}
+function logs(B, x, y, r, rnd) {
+  const a = rnd() * 6.28;
+  for (let i = 0; i < 3; i++) part(B, 'cyl', geo('cyl'), mat('flat'), x, y, a, (i - 1) * r * 0.32, 0, r * 0.18, r * 0.16, r * 1.3, r * 0.16, 0x8a5a30, 0, Math.PI / 2);
+  part(B, 'cyl', geo('cyl'), mat('flat'), x, y, a, 0, 0, r * 0.45, r * 0.16, r * 1.2, r * 0.16, 0x7a4a28, 0, Math.PI / 2);
+}
+function haystack(B, x, y, r, rnd) {
+  B.add('blob2', geo('blob2'), mat('flat'), x, r * 0.25, y, r * 0.7, r * 0.6, r * 0.7, 0, rnd() * 6, 0, 0xe8c25a);
+  B.add('blob2', geo('blob2'), mat('flat'), x + r * 0.7, r * 0.15, y + r * 0.3, r * 0.4, r * 0.35, r * 0.4, 0, rnd() * 6, 0, 0xd8b04a);
+}
+function sign(B, x, y, s, rnd) {
+  const a = rnd() * 6.28;
+  B.add('box', geo('box'), mat('flat'), x, s * 0.5, y, s * 0.12, s, s * 0.12, 0, 0, 0, 0x6a4422);
+  part(B, 'box', geo('box'), mat('flat'), x, y, a, 0, 0, s * 0.95, s * 0.9, s * 0.45, s * 0.1, 0xc8965a);
+}
+function lamp(B, x, y, s) {
+  B.add('cyl', geo('cyl'), mat('flat'), x, s * 0.6, y, s * 0.06, s * 1.2, s * 0.06, 0, 0, 0, 0x3a3a44);
+  B.add('lampg', geo('blob'), mat('glow'), x, s * 1.25, y, s * 0.16, s * 0.2, s * 0.16, 0, 0, 0, 0xffd27a);
+}
+function fence(B, x1, y1, x2, y2, col = 0xc89a5a) {
+  const L = Math.hypot(x2 - x1, y2 - y1), a = Math.atan2(y2 - y1, x2 - x1), n = Math.max(1, Math.round(L / 14));
+  for (let i = 0; i <= n; i++) { const t = i / n; B.add('box', geo('box'), mat('flat'), x1 + (x2 - x1) * t, 5, y1 + (y2 - y1) * t, 2.4, 10, 2.4, 0, 0, 0, col); }
+  for (const h of [4, 8]) B.add('box', geo('box'), mat('flat'), (x1 + x2) / 2, h, (y1 + y2) / 2, L, 1.4, 1.2, 0, -a, 0, col);
+}
+// piezas grandes por tema (sustituyen árboles/rocas que ya bloquean) y detalles pequeños
+const LANDMARKS = {
+  grass: ['house', 'house', 'well', 'hay', 'statue'], garden: ['house', 'well', 'statue', 'house'], lake: ['house', 'well', 'tent', 'house'],
+  forest: ['tent', 'mush', 'logs', 'boulder'], beach: ['hut', 'hut', 'crates', 'barrels'], snow: ['igloo', 'snowhouse', 'snowman', 'crates'],
+  swamp: ['hut', 'barrels', 'boulder', 'logs'], cave: ['cart', 'crates', 'boulder', 'cart'], volcano: ['ruins', 'boulder', 'darkstatue'],
+  ghost: ['haunted', 'ruins', 'haunted', 'barrels'], city: ['car', 'car', 'statue', 'crates'], rock: ['ruins', 'tent', 'cart', 'boulder'], desert: ['ruins', 'tent', 'barrels', 'ruins'],
+};
+const SMALL = {
+  grass: ['sign', 'fence', 'crates', 'hay'], garden: ['sign', 'fence', 'lamp'], lake: ['sign', 'fence', 'logs'], forest: ['sign', 'logs', 'mush', 'camp'],
+  beach: ['crates', 'barrels', 'sign'], snow: ['snowman', 'sign', 'crates'], swamp: ['barrels', 'sign', 'logs'], cave: ['lamp', 'crates', 'cart'],
+  volcano: ['ruins', 'sign'], ghost: ['lamp', 'fence', 'sign'], city: ['lamp', 'car', 'crates'], rock: ['sign', 'barrels', 'camp'], desert: ['sign', 'barrels', 'camp'],
+};
+function landmark(B, th, theme, kind, x, y, r, rnd) {
+  switch (kind) {
+    case 'house': house(B, x, y, r, rnd); break;
+    case 'snowhouse': house(B, x, y, r, rnd, { snow: true, roof: 0x8a4a3a }); break;
+    case 'haunted': house(B, x, y, r, rnd, { wall: 0x5a5068, roof: 0x2a2434, night: true }); break;
+    case 'hut': hut(B, x, y, r * 0.9, rnd, theme === 'swamp' ? 0x7a8a4a : 0xd8b46a); break;
+    case 'tent': tent(B, x, y, r * 0.85, rnd); break;
+    case 'camp': campfire(B, x, y, r * 0.5, rnd); break;
+    case 'well': well(B, x, y, r * 0.8, rnd); break;
+    case 'igloo': igloo(B, x, y, r * 0.9, rnd); break;
+    case 'snowman': snowman(B, x, y, r * 0.9); break;
+    case 'crates': crates(B, x, y, r * 0.7, rnd); break;
+    case 'barrels': barrels(B, x, y, r * 0.8, rnd); break;
+    case 'boulder': boulder(B, th, x, y, r, rnd); break;
+    case 'ruins': ruins(B, x, y, r * 0.9, rnd, theme === 'volcano' ? 0x4a3a40 : theme === 'ghost' ? 0x8a8494 : 0xd8ccb4); break;
+    case 'cart': minecart(B, x, y, r * 0.6, rnd); break;
+    case 'statue': statue(B, x, y, r * 0.7, false); break;
+    case 'darkstatue': statue(B, x, y, r * 0.7, true); break;
+    case 'car': car(B, x, y, r * 0.7, rnd); break;
+    case 'mush': mushrooms(B, x, y, r * 0.8, rnd); break;
+    case 'logs': logs(B, x, y, r * 0.8, rnd); break;
+    case 'hay': haystack(B, x, y, r * 0.7, rnd); break;
+    case 'sign': sign(B, x, y, 14, rnd); break;
+    case 'lamp': lamp(B, x, y, 22); break;
+    case 'fence': { const a = rnd() * 3.14, L = 26 + rnd() * 24; fence(B, x - Math.cos(a) * L / 2, y - Math.sin(a) * L / 2, x + Math.cos(a) * L / 2, y + Math.sin(a) * L / 2, theme === 'ghost' ? 0x4a4450 : 0xc89a5a); break; }
+  }
+}
 function softDot() {
   const c = document.createElement('canvas'); c.width = c.height = 32;
   const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 16);
@@ -447,8 +620,15 @@ export class World3D {
     const paths = extendPaths(map.paths).map(buildPath);
     const B = new Batch();
     let lights = 0;
-    for (const [t, ox, oy, rx, ry] of map.obst) {
+    const lmk = LANDMARKS[map.theme] || LANDMARKS.grass;
+    let lmkI = 0;
+    // los dos obstáculos convertibles más grandes siempre son construcciones
+    const CONV = ['tree', 'pine', 'palm', 'deadtree', 'cactus', 'rock', 'bush'];
+    const forced = new Set(map.obst.filter(o => CONV.includes(o[0]) && o[3] >= 20).sort((p, q) => q[3] - p[3]).slice(0, 2).map(o => o[1] * 10000 + o[2]));
+    for (const [t, ox, oy, rx, ry] of [...map.obst, ...mapProps(map)]) {
       const px = ox - HW, pz = oy - HH;
+      if (t === 'prop') { landmark(B, th, map.theme, lmk[lmkI++ % lmk.length], ox, oy, rx * 1.1, rnd); continue; }
+      if (CONV.includes(t) && rx >= 20 && (forced.has(ox * 10000 + oy) || rnd() < 0.3)) { landmark(B, th, map.theme, lmk[lmkI++ % lmk.length], ox, oy, Math.max(rx, ry) * 1.05, rnd); continue; }
       if (isWater(t)) {
         const m = new THREE.Mesh(new THREE.CircleGeometry(1, 72), waterMaterial(th));
         m.material.uniforms.asp.value = rx / ry;
@@ -484,6 +664,7 @@ export class World3D {
       else if (t === 'center') pokeCenter(S, ox, oy, rx, ry);
     }
     this.pathStones(B, map, th, paths, rnd);
+    this.details(B, map, th, paths, rnd);
     this.fieldDecor(B, map, th, paths, rnd);
     this.border(B, S, map, th, paths, rnd);
     B.flush(S);
@@ -527,8 +708,34 @@ export class World3D {
   }
   freeSpot(map, paths, x, y, pad) {
     if (paths.some(p => p.segs.some(g => distSeg(x, y, g) < PATH_W / 2 + pad))) return false;
-    for (const [t, ox, oy, rx, ry] of map.obst) { const e = t === 'center' || t === 'building' ? 12 : 0; const nx = (x - ox) / (rx + pad + e), ny = (y - oy) / (ry + pad + e); if (nx * nx + ny * ny < 1) return false; }
+    if (this.extra && this.extra.some(([ex, ey, er]) => Math.hypot(x - ex, y - ey) < er + pad)) return false;
+    for (const [t, ox, oy, rx, ry] of [...map.obst, ...mapProps(map)]) { const e = t === 'center' || t === 'building' || t === 'prop' ? 12 : 0; const nx = (x - ox) / (rx + pad + e), ny = (y - oy) / (ry + pad + e); if (nx * nx + ny * ny < 1) return false; }
     return true;
+  }
+  // detalles junto al camino dentro del mapa y aldeas en el margen exterior
+  details(B, map, th, paths, rnd) {
+    this.extra = [];
+    const small = SMALL[map.theme] || SMALL.grass, big = LANDMARKS[map.theme] || LANDMARKS.grass;
+    // pequeños: cerca del camino (no bloquean, son bajos)
+    let n = 0;
+    for (let i = 0; i < 400 && n < 9; i++) {
+      const p = paths[(rnd() * paths.length) | 0], q = p.at(rnd() * p.len), side = rnd() < 0.5 ? -1 : 1, off = PATH_W / 2 + 16 + rnd() * 12;
+      const x = q.x - Math.sin(q.ang) * off * side, y = q.y + Math.cos(q.ang) * off * side;
+      if (x < 30 || y < 30 || x > W - 30 || y > H - 30 || !this.freeSpot(map, paths, x, y, 10)) continue;
+      landmark(B, th, map.theme, small[n % small.length], x, y, 18, rnd); this.extra.push([x, y, 22]); n++;
+    }
+    // grandes: en el margen exterior (visible en pantallas anchas)
+    const mx = this.mx, my = this.my;
+    if (!mx && !my) return;
+    let m = 0;
+    for (let i = 0; i < 1500 && m < 16; i++) {
+      const x = rnd() * (W + mx * 2) - mx, y = rnd() * (H + my * 2) - my;
+      const out = Math.max(-x, -y, x - W, y - H);
+      if (out < 34 || !this.freeSpot(map, paths, x, y, 26)) continue;
+      const r = 24 + rnd() * 10;
+      landmark(B, th, map.theme, big[m % big.length], x, y, r, rnd); this.extra.push([x, y, r + 10]); m++;
+      if (['house', 'snowhouse', 'haunted'].includes(big[m % big.length]) && rnd() < 0.6) fence(B, x - r * 1.3, y + r * 1.2, x + r * 1.3, y + r * 1.2, map.theme === 'ghost' ? 0x4a4450 : 0xc89a5a);
+    }
   }
   fieldDecor(B, map, th, paths, rnd) {
     const tufts = [], flowers = [];

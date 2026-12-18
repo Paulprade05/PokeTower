@@ -1,4 +1,4 @@
-import { W, H, SPD_UNIT, ENEMIES, ENEMY_ORDER, TOWERS, TOWER_CAT, TOWER_CLASS, HEROES, HERO_XP, heroStage, DIFFS, MODES, getRound, blimpHpMul, popCashMul } from './data.js';
+import { W, H, SPD_UNIT, ENEMIES, ENEMY_ORDER, TOWERS, TOWER_CAT, TOWER_CLASS, HEROES, HERO_XP, heroStage, DIFFS, MODES, getRound, blimpHpMul, popCashMul, seededRand } from './data.js';
 // ====== Motor del juego ======
 export const PATH_W = 40, TOWER_R = 15;
 export const ADD_KEYS = new Set(['dmg', 'pierce', 'range', 'count', 'blast', 'bpierce', 'moab', 'cer', 'chain', 'income', 'frags', 'fragDmg', 'flameDmg', 'spread', 'life', 'bPierce', 'bDmg', 'bMoab', 'bPop', 'incMul', 'bDisc', 'heal', 'bRange', 'dot', 'knock', 'bounty']);
@@ -29,11 +29,27 @@ export function distSeg(px, py, g) {
   const t = Math.max(0, Math.min(1, ((px - g.x1) * dx + (py - g.y1) * dy) / (dx * dx + dy * dy || 1)));
   return Math.hypot(px - (g.x1 + dx * t), py - (g.y1 + dy * t));
 }
+// construcciones fijas del mapa (casas, pozos…): bloquean como cualquier obstáculo; mismas en motor y escena
+const PROPS = new WeakMap();
+export function mapProps(map) {
+  if (PROPS.has(map)) return PROPS.get(map);
+  const rnd = seededRand(map.id.length * 131 + map.id.charCodeAt(0) * 7 + 3);
+  const paths = map.paths.map(buildPath), out = [];
+  for (let i = 0; i < 1500 && out.length < 3; i++) {
+    const x = 60 + rnd() * (W - 120), y = 60 + rnd() * (H - 120), r = 26;
+    if (paths.some(p => p.segs.some(g => distSeg(x, y, g) < PATH_W / 2 + r + 22))) continue;
+    if (map.obst.some(([, ox, oy, rx, ry]) => Math.hypot((x - ox) / (rx + r + 18), (y - oy) / (ry + r + 18)) < 1)) continue;
+    if (out.some(o => Math.hypot(o[1] - x, o[2] - y) < 200)) continue;
+    out.push(['prop', Math.round(x), Math.round(y), r, r]);
+  }
+  PROPS.set(map, out);
+  return out;
+}
 export const round5 = v => Math.max(5, Math.round(v / 5) * 5);
 
 export class Game {
   constructor(map, diffKey, events, opts = {}) {
-    this.map = map; this.diffKey = diffKey;
+    this.map = map; this.diffKey = diffKey; this.obst = [...map.obst, ...mapProps(map)];
     this.modeKey = MODES[opts.mode] ? opts.mode : 'standard';
     const M = this.mode = MODES[this.modeKey];
     this.know = new Set(M.noKnow ? [] : opts.know || []);
@@ -94,7 +110,7 @@ export class Game {
   radius(e) { return 10 * ENEMIES[e.t].sc; }
   isWaterObst(o) { return o[0] === 'water' || o[0] === 'pond'; }
   inWater(x, y, pad = 0) {
-    for (const o of this.map.obst) {
+    for (const o of this.obst) {
       if (!this.isWaterObst(o)) continue;
       const [, ox, oy, rx, ry] = o;
       const nx = (x - ox) / Math.max(4, rx - pad), ny = (y - oy) / Math.max(4, ry - pad);
@@ -109,7 +125,7 @@ export class Game {
     const water = this.isWaterKey(key);
     if (water && !this.inWater(x, y, 8)) return false;
     for (const p of this.paths) for (const g of p.segs) if (distSeg(x, y, g) < PATH_W / 2 + TOWER_R - 2) return false;
-    for (const o of this.map.obst) {
+    for (const o of this.obst) {
       if (water && this.isWaterObst(o)) continue;
       const [, ox, oy, rx, ry] = o;
       const nx = (x - ox) / (rx + TOWER_R - 4), ny = (y - oy) / (ry + TOWER_R - 4);

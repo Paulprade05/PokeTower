@@ -5,12 +5,16 @@ import { W, H, VIEW_MX, VIEW_MY, ENEMIES, ENEMY_ORDER, ENEMY_INFO, DTYPE_NAMES, 
 import { Game } from './game.js';
 import { SPR } from './sprites.js';
 import { Overlay } from './render.js';
+import { ic, upIcon } from './icons.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const fmt = n => Math.floor(n).toLocaleString('es-ES');
 const SHOP_KEYS = ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P', 'A', 'S', 'D', 'F', 'G', 'H', 'J'];
+const CLS_IC = { basic: 'sword', tactic: 'target', mystic: 'mystic', support: 'support' };
+const PATH_COL = ['#2f8fe0', '#e8762a', '#8a5ad6'];
+const DT_IC = { sharp: 'sword', explosive: 'boom', cold: 'snow', magic: 'psy', energy: 'bolt', normal: 'star' };
 const TARGETS = [['first', 'Primero'], ['last', 'Último'], ['close', 'Cercano'], ['strong', 'Fuerte']];
 const CAT_COL = { Ataque: '#e3350d', Control: '#3fa9e0', 'Precisión': '#2f6fd8', 'Psíquico': '#d65ab8', Planta: '#3fae4a', 'Eléctrico': '#f2b51c', 'Élite': '#7a52d6', Apoyo: '#8a6a3a', 'Acuático': '#1f8fe0' };
 const THEME_UI = { grass: '#5cbf4a', garden: '#ff8ec4', forest: '#2e8b3a', lake: '#3aa7e8', beach: '#f2c14e', snow: '#9fd3f5', swamp: '#6b8a3a', cave: '#7e57c2', volcano: '#ff6a2a', ghost: '#9a7ad6', city: '#78909c', rock: '#a1887f', desert: '#ffa040' };
@@ -126,17 +130,23 @@ export const UI = {
     const cs = getComputedStyle(document.documentElement);
     const inset = k => parseFloat(cs.getPropertyValue(k)) || 0;
     const l = inset('--sal'), r = inset('--sar'), t = inset('--sat'), b = inset('--sab');
-    const aw = innerWidth - l - r, ah = innerHeight - t - b;
-    // el escenario se estira para ocupar toda la pantalla: el área jugable 1000x640 queda centrada
-    // y el mapa 3D muestra terreno decorado alrededor (hasta VIEW_MX/VIEW_MY por lado)
+    // el escenario cubre TODA la pantalla (también bajo el notch y la barra de inicio);
+    // las zonas seguras sólo apartan los controles (variables --il/--ir/--it/--ib en unidades del escenario)
+    const aw = innerWidth, ah = innerHeight;
     const SHOP = 240;
-    const s = Math.min(aw / (W + SHOP), ah / H);
-    const fw = Math.min(aw / s - SHOP, W + VIEW_MX * 2), fh = Math.min(ah / s, H + VIEW_MY * 2);
+    const s = Math.min((aw - l - r) / (W + SHOP), (ah - t - b) / H);
+    const ls = !!Save.data.settings.leftShop;
+    // la tienda se ensancha para cubrir la zona segura de su lado sin perder espacio útil
+    const shopIn = (ls ? l : r) / s, shopW = SHOP + shopIn;
+    const fw = Math.min(aw / s - shopW, W + VIEW_MX * 2), fh = Math.min(ah / s, H + VIEW_MY * 2);
     const st = $('#stage');
-    st.style.width = fw + SHOP + 'px'; st.style.height = fh + 'px';
+    st.style.width = fw + shopW + 'px'; st.style.height = fh + 'px'; st.style.setProperty('--shw', shopW + 'px');
     st.style.transform = `scale(${s})`; st.style.setProperty('--ui-s', s);
-    st.style.left = l + Math.max(0, (aw - (fw + SHOP) * s) / 2) + 'px';
-    st.style.top = t + Math.max(0, (ah - fh * s) / 2) + 'px';
+    const left = Math.max(0, (aw - (fw + shopW) * s) / 2), top = Math.max(0, (ah - fh * s) / 2);
+    st.style.left = left + 'px'; st.style.top = top + 'px';
+    const il = Math.max(0, l - left) / s, ir = Math.max(0, r - left) / s, it = Math.max(0, t - top) / s, ib = Math.max(0, b - top) / s;
+    const vars = { '--il': il, '--ir': ir, '--it': it, '--ib': ib, '--fl': ls ? 0 : il, '--fr': ls ? ir : 0, '--shl': ls ? il : 0, '--shr': ls ? 0 : ir };
+    for (const [k, v] of Object.entries(vars)) st.style.setProperty(k, v + 'px');
     $('#field').style.width = fw + 'px';
     this.view = { fw, fh, ox: (fw - W) / 2, oy: (fh - H) / 2 };
     // móvil en vertical: aviso de girar y pausa
@@ -153,6 +163,7 @@ export const UI = {
     this.over.opts = { fx: st.quality === 'low' ? 'low' : 'high', dmgNums: st.dmgNums, shake: st.shake };
     if (this.world) this.world.shadowSize = st.quality === 'low' ? 0 : st.quality === 'mid' ? 1024 : 2048;
     $('#play').classList.toggle('left-shop', !!st.leftShop);
+    if (this.view) this.fit();
   },
   showSettings() {
     const st = Save.data.settings;
@@ -289,22 +300,34 @@ export const UI = {
   },
   renderDiff() {
     const map = MAPS[this.mapIdx], med = Save.data.medals[map.id] || {};
+    const DIC = { easy: 'sprout', medium: 'shield', hard: 'flame', expert: 'crown' };
     const tabs = $('#diff-tabs'); tabs.innerHTML = '';
     for (const [k, d] of Object.entries(DIFFS)) {
-      const b = el('button', 'dtab' + (k === this.diffKey ? ' on' : ''), `<b class="ol-s">${d.n}</b><small>${d.rounds} rondas</small>`);
+      const modes = Object.keys(MODES).filter(m => MODES[m].diffs.includes(k));
+      const got = modes.filter(m => med[medalKey(k, m)]).length;
+      const b = el('button', 'dtab' + (k === this.diffKey ? ' on' : ''),
+        `<span class="dico">${ic(DIC[k])}</span><b class="ol-s">${d.n}</b><small>${d.rounds} rondas</small>
+        <span class="dmeds">${modes.map(m => `<i class="${med[medalKey(k, m)] ? 'on' : ''}"></i>`).join('')}</span>${got === modes.length ? `<em class="dall">${ic('medal')}</em>` : ''}`);
       b.style.setProperty('--c', d.col);
       b.onclick = () => { this.diffKey = k; if (!MODES[this.modeKey].diffs.includes(k)) this.modeKey = 'standard'; Sfx.play('click'); this.renderDiff(); };
       tabs.appendChild(b);
     }
+    const MIC = { standard: 'ball', primary: 'sword', deflation: 'deflate', reverse: 'reverse', apoc: 'meteor', double: 'boss', half: 'halfcoin', impop: 'heart', chimps: 'trophy' };
     const list = $('#mode-list'); list.innerHTML = '';
     const D = DIFFS[this.diffKey];
     for (const [k, m] of Object.entries(MODES)) {
       if (!m.diffs.includes(this.diffKey)) continue;
       const lives = m.lives || D.lives, rounds = m.rounds || D.rounds;
-      const b = el('button', 'mode' + (k === this.modeKey ? ' on' : ''), `<i class="mmedal ${med[medalKey(this.diffKey, k)] ? 'on' : ''}" style="--c:${D.col}"></i><div><b class="ol-s">${m.n}</b><p>${m.d}</p><small>${m.startRound ? `Rondas ${m.startRound + 1}-${rounds}` : rounds + ' rondas'} · ${lives} ${lives === 1 ? 'vida' : 'vidas'}</small></div>`);
+      const won = med[medalKey(this.diffKey, k)];
+      const b = el('button', 'mode' + (k === this.modeKey ? ' on' : '') + (won ? ' won' : ''),
+        `<span class="mico">${ic(MIC[k] || 'star')}</span>${won ? `<em class="mwon">${ic('medal')}</em>` : ''}<b class="ol-s">${m.n}</b>
+        <small><span>${ic('heart')}${lives}</span><span>${ic('ball')}${m.startRound ? (m.startRound + 1) + '-' + rounds : rounds}</span></small>`);
+      b.style.setProperty('--c', D.col);
       b.onclick = () => { this.modeKey = k; Sfx.play('click'); this.renderDiff(); };
       list.appendChild(b);
     }
+    const M = MODES[this.modeKey];
+    $('#mode-desc').innerHTML = `<span class="mico sm">${ic(MIC[this.modeKey] || 'star')}</span><div><b>${M.n}</b><p>${M.d}</p></div>`;
     const Hd = HEROES[Save.data.hero];
     $('#diff-hero').innerHTML = `<img src="${SPR.portrait(Hd.evo[0])}" alt=""><span><small>Héroe</small><b class="ol-s">${Hd.name}</b></span><em>Cambiar</em>`;
     $('#diff-hero').style.setProperty('--c', Hd.col);
@@ -412,7 +435,7 @@ export const UI = {
     const tabs = $('#class-tabs'); tabs.innerHTML = '';
     for (const cl of ['all', ...CLASS_ORDER]) {
       const C = CLASSES[cl];
-      const b = el('button', 'tab' + (cl === this.towerClass ? ' on' : ''), `<span class="ol-s">${C ? C.icon + ' ' + C.n : 'Todos'}</span>`);
+      const b = el('button', 'tab' + (cl === this.towerClass ? ' on' : ''), `<span class="ol-s">${C ? ic(CLS_IC[cl]) + ' ' + C.n : ic('ball') + ' Todos'}</span>`);
       b.onclick = () => { this.towerClass = cl; this.showTowers(); };
       tabs.appendChild(b);
     }
@@ -420,7 +443,7 @@ export const UI = {
     for (const cl of CLASS_ORDER) {
       if (this.towerClass !== 'all' && this.towerClass !== cl) continue;
       const C = CLASSES[cl];
-      const h = el('div', 'tg-head', `<b class="ol-s">${C.icon} ${C.n}</b><small>${C.d}</small>`); h.style.setProperty('--c', C.col);
+      const h = el('div', 'tg-head', `<b class="ol-s">${ic(CLS_IC[cl])} ${C.n}</b><small>${C.d}</small>`); h.style.setProperty('--c', C.col);
       grid.appendChild(h);
       for (const k of TOWER_ORDER.filter(x => TOWER_CLASS[x] === cl)) {
         const T = TOWERS[k], open = Save.towerOpen(k), u = Save.upTiers(k);
@@ -434,25 +457,27 @@ export const UI = {
     }
     const k = this.towerView, T = TOWERS[k], C = CLASSES[TOWER_CLASS[k]], open = Save.towerOpen(k), u = Save.upTiers(k), xp = d.txp[k] || 0;
     let html = `<div class="td-top" style="--c:${C.col}"><img src="${SPR.portrait(T.evo[T.evo.length - 1])}" alt="">
-      <div><h3 class="ol">${T.name}</h3><span class="role">${C.icon} ${C.n}</span><p>${T.desc}</p></div>
+      <div><h3 class="ol">${T.name}</h3><span class="role">${ic(CLS_IC[TOWER_CLASS[k]])} ${C.n}</span><p>${T.desc}</p></div>
       <div class="td-xp"><small>XP de ${T.name}</small><b class="ol">${fmt(xp)}</b></div></div>`;
     if (!open) html += `<p class="td-lock">🔒 Se desbloquea al llegar al <b>nivel de entrenador ${TOWER_UNLOCK[k]}</b> (ahora: ${d.level}).</p>`;
-    html += `<p class="td-hint">El nivel 1 de cada ruta viene de serie. Gana XP de ${T.name} usándolo en partidas.</p>`;
+    html += `<p class="td-hint">El nivel 1 de cada ruta viene de serie. Gana XP de ${T.name} usándolo en partidas. Mantén pulsada (o pasa el ratón por) una mejora para ver qué hace.</p><div class="up-desc td-desc" id="td-desc">${ic('info')} Mantén pulsada una mejora para ver qué hace</div>`;
     T.paths.forEach((path, p) => {
       html += `<div class="td-path"><b class="pn ol-s">${path.name}</b><div class="td-nodes">`;
       path.up.forEach((up, i) => {
         const tier = i + 1, own = tier <= u[p], next = tier === u[p] + 1, cost = upgradeXp(k, i);
         const can = open && next && xp >= cost;
-        html += `<button class="tnode${own ? ' own' : next ? ' next' : ''}${can ? ' can' : ''}${tier === 5 ? ' t5' : ''}" data-p="${p}" ${next && open ? '' : 'disabled'} title="${up[2]}">
-          <small>${tier}</small><b>${up[0]}</b><span>${up[2]}</span><em>${own ? '✔' : fmt(cost) + ' XP'}</em></button>`;
+        html += `<button class="tnode${own ? ' own' : next ? ' next' : ''}${can ? ' can' : ''}${tier === 5 ? ' t5' : ''}" data-p="${p}" data-hold="${p},${i}">
+          <small>${tier}</small><span class="uico">${ic(upIcon(up[0] + ' ' + up[2]))}</span><b>${up[0]}</b><em>${own ? ic('check') : (next && open ? '' : ic('lock') + ' ') + fmt(cost) + ' XP'}</em></button>`;
       });
       html += `</div></div>`;
     });
     $('#tower-detail').innerHTML = html;
-    $$('#tower-detail .tnode.next').forEach(b => b.onclick = () => {
+    this.bindHold($('#tower-detail'), el2 => { const [p, i] = el2.dataset.hold.split(',').map(Number); const d = $('#td-desc'); if (d) d.innerHTML = this.upText(this.towerView, p, i); });
+    $$('#tower-detail .tnode').forEach(b => { if (!b.classList.contains('next') || !open) b.onclick = () => { const d = $('#td-desc'); if (d) d.innerHTML = this.upText(k, +b.dataset.p, +b.dataset.hold.split(',')[1]); }; });
+    $$('#tower-detail .tnode.next').forEach(b => open && (b.onclick = () => {
       if (!Save.buyUpgrade(k, +b.dataset.p)) { Sfx.play('deny'); this.toastMenu('Te falta XP de ' + T.name); return; }
       Sfx.play('buy'); this.showTowers();
-    });
+    }));
   },
   toastMenu(text) { const x = $('#tower-detail .td-xp'); x.title = text; x.classList.remove('nope'); void x.offsetWidth; x.classList.add('nope'); },
   // ---------------- PODERES ----------------
@@ -552,7 +577,7 @@ export const UI = {
     mk('hero', g.heroDef(), 'Z');
     for (const cl of CLASS_ORDER) {
       const C = CLASSES[cl];
-      const h = el('div', 'shop-head', `<span>${C.icon}</span><b class="ol-s">${C.n}</b>`); h.style.setProperty('--c', C.col);
+      const h = el('div', 'shop-head', `<span>${ic(CLS_IC[cl])}</span><b class="ol-s">${C.n}</b>`); h.style.setProperty('--c', C.col);
       box.appendChild(h);
       TOWER_ORDER.forEach((k, i) => { if (TOWER_CLASS[k] === cl) mk(k, TOWERS[k], SHOP_KEYS[i]); });
     }
@@ -577,7 +602,7 @@ export const UI = {
     const t = $('#tip');
     const dt = D.base.dtype;
     const cat = key === 'hero' ? 'Héroe · ' + D.role : TOWER_CAT[key];
-    t.innerHTML = `<b class="ol">${D.name}</b> <small class="cat" style="--c:${key === 'hero' ? D.col : CAT_COL[cat]}">${cat}</small><p>${D.desc}</p>${dt ? `<small>Daño: ${DTYPE_NAMES[dt]}</small>` : ''}${key !== 'hero' ? `<small class="cls" style="--c:${CLASSES[TOWER_CLASS[key]].col}">${CLASSES[TOWER_CLASS[key]].icon} ${CLASSES[TOWER_CLASS[key]].n}</small>` : ''}${!this.game.unlocked(key) ? `<small class="warn">🔒 Se desbloquea en el nivel de entrenador ${TOWER_UNLOCK[key]}</small>` : this.game.allowed(key) ? '' : '<small class="warn">No disponible en este modo</small>'}<div class="evo">${[...new Set(D.evo)].map(d => `<img src="${SPR.portrait(d)}" alt="">`).join('<span>›</span>')}</div>`;
+    t.innerHTML = `<b class="ol">${D.name}</b> <small class="cat" style="--c:${key === 'hero' ? D.col : CAT_COL[cat]}">${cat}</small><p>${D.desc}</p>${dt ? `<small>Daño: ${DTYPE_NAMES[dt]}</small>` : ''}${key !== 'hero' ? `<small class="cls" style="--c:${CLASSES[TOWER_CLASS[key]].col}">${ic(CLS_IC[TOWER_CLASS[key]])} ${CLASSES[TOWER_CLASS[key]].n}</small>` : ''}${!this.game.unlocked(key) ? `<small class="warn">🔒 Se desbloquea en el nivel de entrenador ${TOWER_UNLOCK[key]}</small>` : this.game.allowed(key) ? '' : '<small class="warn">No disponible en este modo</small>'}<div class="evo">${[...new Set(D.evo)].map(d => `<img src="${SPR.portrait(d)}" alt="">`).join('<span>›</span>')}</div>`;
     const r = card.getBoundingClientRect(), sr = $('#stage').getBoundingClientRect();
     t.style.top = Math.max(10, Math.min(this.view.fh - 220, (r.top - sr.top) / this.scale)) + 'px';
     t.classList.add('show');
@@ -631,15 +656,17 @@ export const UI = {
     const states = t.hero ? [] : [0, 1, 2].map(i => g.upgradeState(t, i));
     const sig = [t.id, t.tiers, t.target, t.level, states.map(s => s.ok + s.why + s.cost).join(), g.sellValue(t), p.classList.contains('right')].join('|');
     if (sig === this.panelSig && p.classList.contains('open')) { this.panelLive(); return; }
+    if (this.panelFor !== t.id) { this.panelFor = t.id; this.upDesc = null; }
     this.panelSig = sig;
     const stg = g.stage(t);
-    const cat = t.hero ? 'Héroe · ' + D.role : TOWER_CAT[t.key];
-    const col = t.hero ? D.col : CAT_COL[cat];
+    const cls = t.hero ? null : TOWER_CLASS[t.key];
+    const col = t.hero ? D.col : CLASSES[cls].col;
+    const chip = t.hero ? `<i class="pchip" style="--c:${D.col}">${ic('crown')} Héroe · ${D.role}</i>` : `<i class="pchip" style="--c:${col}">${ic(CLS_IC[cls])} ${CLASSES[cls].n}</i>${D.water ? `<i class="pchip" style="--c:#2f8fe0">${ic('water')} Agua</i>` : ''}`;
     let html = `<div class="ph" style="--c:${col}"><div class="ph-pic"><img src="${SPR.portrait(D.evo[stg])}" alt=""></div>
-      <div class="ph-txt"><b class="ol">${D.names[stg]}</b><small>${cat}${!t.hero && D.water ? ' · Agua' : ''}</small><small>Derrotas: <span id="pops">${fmt(t.pops)}</span></small></div>
-      <button class="x" data-act="close">✕</button></div>`;
+      <div class="ph-txt"><b class="ol">${D.names[stg]}</b><span class="pchips">${chip}</span><small>${ic('trophy')} Derrotas: <span id="pops">${fmt(t.pops)}</span></small></div>
+      <div class="ph-btns">${t.hero ? '' : `<button class="ibtn" data-act="info" title="Pokédex: todas las mejoras">${ic('info')}</button>`}<button class="ibtn" data-act="close" title="Cerrar">${ic('close')}</button></div></div>`;
     if (!(D.kind === 'farm' || (D.kind === 'support' && !t.st.atk))) {
-      html += `<div class="targ"><button data-act="tprev">◀</button><span class="ol-s">${TARGETS.find(x => x[0] === t.target)[1]}</span><button data-act="tnext">▶</button></div>`;
+      html += `<div class="targ"><button data-act="tprev">◀</button><span class="ol-s">${ic('target')} ${TARGETS.find(x => x[0] === t.target)[1]}</span><button data-act="tnext">▶</button></div>`;
     }
     if (t.hero) {
       const need = HERO_XP(t.level);
@@ -652,24 +679,76 @@ export const UI = {
       D.paths.forEach((path, i) => {
         const s = states[i], tier = t.tiers[i];
         const pips = [0, 1, 2, 3, 4].map(j => `<i class="${j < tier ? 'on' : ''}${j === 4 ? ' t5' : ''}"></i>`).join('');
-        const owned = tier ? path.up[tier - 1][0] : '—';
+        const own = tier ? path.up[tier - 1] : null;
         let btn;
-        if (s.why === 'max') btn = `<div class="up max"><b class="ol">¡RUTA COMPLETA!</b></div>`;
-        else if (s.why === 'lock') btn = `<div class="up locked"><b>🔒 ${path.up[tier][0]}</b><small>Ruta bloqueada</small></div>`;
-        else if (s.why === 'xp') btn = `<div class="up locked xp"><b>🔒 ${path.up[tier][0]}</b><small>Desbloquéala con XP en «Mis Pokémon» (${fmt(upgradeXp(t.key, tier))} XP)</small></div>`;
+        if (s.why === 'max') btn = `<div class="up2 max"><span class="uico">${ic('crown')}</span><span class="ut"><b class="ol-s">¡Ruta completa!</b></span></div>`;
         else {
-          const nextStage = this.stageAfter(t, i);
-          const evoImg = nextStage !== stg ? `<img class="evo-pic" src="${SPR.portrait(D.evo[nextStage])}" alt="" title="Evoluciona">` : '';
-          btn = `<button class="up ${s.ok ? '' : 'poor'}" data-act="up" data-p="${i}" title="${s.u[2]}">${evoImg}<b class="ol-s">${s.u[0]}</b><small>${s.u[2]}</small><span class="cost ol">₽${fmt(s.cost)}</span><kbd>${[',', '.', '/'][i]}</kbd></button>`;
+          const u = path.up[tier], evoTo = this.stageAfter(t, i);
+          const evo = evoTo !== stg ? `<img class="evo-pic" src="${SPR.portrait(D.evo[evoTo])}" alt="" title="Evoluciona">` : '';
+          const head = `<span class="uico">${ic(upIcon(u[0] + ' ' + u[2]))}</span><span class="ut"><small>Nv ${tier + 1} · ${path.name}</small><b>${u[0]}</b></span>`;
+          if (s.why === 'lock') btn = `<div class="up2 locked" data-hold="${i},${tier}">${head}<span class="cost lk">${ic('lock')}</span></div>`;
+          else if (s.why === 'xp') btn = `<div class="up2 locked xp" data-hold="${i},${tier}">${head}<span class="cost lk">${ic('lock')}<small>${fmt(upgradeXp(t.key, tier))} XP</small></span></div>`;
+          else btn = `<button class="up2 ${s.ok ? 'ok' : 'poor'}" data-act="up" data-p="${i}" data-hold="${i},${tier}">${evo}${head}<span class="cost ol">₽${fmt(s.cost)}</span><kbd>${[',', '.', '/'][i]}</kbd></button>`;
         }
-        html += `<div class="path"><div class="owned"><span class="pname">${path.name}</span><span class="pips">${pips}</span><span class="oname">${owned}</span></div>${btn}</div>`;
+        html += `<div class="upath" style="--pc:${PATH_COL[i]}"><div class="up-own" ${own ? `data-hold="${i},${tier - 1}"` : ''}><span class="uico">${own ? ic(upIcon(own[0] + ' ' + own[2])) : `<em>${i + 1}</em>`}</span><span class="pips">${pips}</span></div>${btn}</div>`;
       });
+      html += `<div class="up-desc" id="up-desc">${this.upDesc || `${ic('info')} Mantén pulsada una mejora para ver qué hace`}</div>`;
     }
     html += `<div class="stats" id="tstats"></div>`;
-    html += g.mode.noSell ? `<div class="sell nosell"><span class="ol-s">No se puede vender en este modo</span></div>` : `<button class="sell" data-act="sell"><span class="ol">VENDER</span><b class="ol">₽${fmt(g.sellValue(t))}</b></button>`;
+    html += g.mode.noSell ? `<div class="sell nosell"><span class="ol-s">No se puede vender en este modo</span></div>` : `<button class="sell" data-act="sell"><span class="ol">${ic('sell')} VENDER</span><b class="ol">₽${fmt(g.sellValue(t))}</b></button>`;
     p.innerHTML = html;
     p.classList.add('open');
     this.panelLive();
+  },
+  // descripción de una mejora (para el panel, la Pokédex y Mis Pokémon)
+  upText(key, p, tier) {
+    const T = TOWERS[key], u = T.paths[p].up[tier];
+    return `<span class="uico sm" style="--pc:${PATH_COL[p]}">${ic(upIcon(u[0] + ' ' + u[2]))}</span><span><b>${u[0]}</b> <small>${T.paths[p].name} · Nv ${tier + 1}</small><br>${u[2]}</span>`;
+  },
+  // mantener pulsado (táctil) o pasar el ratón (PC) muestra la ayuda; un toque largo no compra
+  bindHold(root, show) {
+    if (root._hold) return; root._hold = true;
+    let tm = null;
+    root.addEventListener('pointerdown', ev => {
+      const el2 = ev.target.closest('[data-hold]'); if (!el2) return;
+      this.holdFired = false; clearTimeout(tm);
+      tm = setTimeout(() => { this.holdFired = true; el2.classList.add('held'); show(el2); if (navigator.vibrate) navigator.vibrate(12); }, 380);
+    });
+    const end = () => { clearTimeout(tm); root.querySelectorAll('.held').forEach(e => e.classList.remove('held')); };
+    for (const k of ['pointerup', 'pointercancel', 'pointerleave']) root.addEventListener(k, end);
+    root.addEventListener('pointerover', ev => { if (ev.pointerType !== 'mouse') return; const el2 = ev.target.closest('[data-hold]'); if (el2) show(el2); });
+    root.addEventListener('contextmenu', ev => ev.preventDefault());
+    root.addEventListener('click', ev => { if (this.holdFired) { ev.stopPropagation(); ev.preventDefault(); this.holdFired = false; } }, true);
+  },
+  // ficha Pokédex con las 15 mejoras
+  showTowerInfo(key, tiers) {
+    const T = TOWERS[key], cls = TOWER_CLASS[key], C = CLASSES[cls], lim = Save.upTiers(key), g = this.game;
+    const evoTier = (n, tier) => n === 3 ? (tier === 4 ? 2 : tier === 3 ? 1 : -1) : (tier === 3 ? 1 : -1);
+    const evos = T.evo.map((d, i) => `${i ? `<i class="arr">➜</i>` : ''}<span class="evo"><img src="${SPR.portrait(d)}" alt=""><small>${T.names[i]}</small>${i ? `<em>Nv ${T.evo.length === 3 ? i + 2 : 3}</em>` : ''}</span>`).join('');
+    const b = T.base;
+    const stats = [['fist', 'Daño', b.dmg], ['pierce', 'Penetración', b.pierce], ['range', 'Alcance', b.range > 9000 ? '∞' : b.range], ['speed', 'Ataques/s', b.rate ? (1 / b.rate).toFixed(1) : null], [DT_IC[b.dtype] || 'star', 'Tipo', b.dtype ? DTYPE_NAMES[b.dtype] : null]]
+      .filter(x => x[2] != null && x[2] !== 0).map(([i, n, v]) => `<span>${ic(i)}<small>${n}</small><b>${v}</b></span>`).join('');
+    let grid = '';
+    T.paths.forEach((path, p) => {
+      grid += `<div class="dx-row" style="--pc:${PATH_COL[p]}"><b class="dx-pn ol-s">${path.name}</b>`;
+      path.up.forEach((u, i) => {
+        const tier = i + 1, own = tiers && tier <= tiers[p], lock = tier > lim[p];
+        const et = evoTier(T.evo.length, tier);
+        const cost = g ? g.price(u[1], -999, -999) : u[1];
+        grid += `<div class="dx-t${own ? ' own' : ''}${lock ? ' lock' : ''}${tier === 5 ? ' t5' : ''}" data-hold="${p},${i}" tabindex="0">
+          <small>${tier}</small><span class="uico">${ic(upIcon(u[0] + ' ' + u[2]))}</span><b>${u[0]}</b><em>${lock ? ic('lock') + ' ' + fmt(upgradeXp(key, i)) + ' XP' : '₽' + fmt(cost)}</em>${et > 0 ? `<img class="dx-evo" src="${SPR.portrait(T.evo[et])}" alt="" title="Evoluciona">` : ''}</div>`;
+      });
+      grid += `</div>`;
+    });
+    $('#tinfo-body').innerHTML = `<div class="dx-top" style="--c:${C.col}"><div class="dx-evos">${evos}</div>
+      <div class="dx-txt"><h3 class="ol">${T.name}</h3><span class="pchips"><i class="pchip" style="--c:${C.col}">${ic(CLS_IC[cls])} ${C.n}</i>${T.water ? `<i class="pchip" style="--c:#2f8fe0">${ic('water')} Agua</i>` : ''}</span><p>${T.desc}</p></div></div>
+      <div class="dx-stats">${stats}</div><div class="dx-grid">${grid}</div>
+      <div class="up-desc dx-desc" id="dx-desc">${ic('info')} Toca o mantén pulsada una mejora para ver qué hace</div>`;
+    const show = el2 => { const [p, i] = el2.dataset.hold.split(',').map(Number); $('#dx-desc').innerHTML = this.upText(key, p, i); $$('#tinfo-body .dx-t.sel').forEach(e => e.classList.remove('sel')); el2.classList.add('sel'); };
+    this.bindHold($('#tinfo-body'), show);
+    $('#tinfo-body').onclick = ev => { const el2 = ev.target.closest('.dx-t'); if (el2) show(el2); };
+    if (g) this.paused = true;
+    this.modal('#tinfo');
   },
   stageAfter(t, p) { const tiers = t.tiers.slice(); tiers[p]++; return this.game.stage({ ...t, tiers }); },
   panelLive() {
@@ -677,22 +756,23 @@ export const UI = {
     const ps = $('#pops'); if (ps) ps.textContent = fmt(t.pops);
     const st = t.st, kind = g.def(t).kind;
     const parts = [];
-    if (st.income) parts.push(['Ingresos', '₽' + fmt(st.income * (1 + (st.incMul || 0))) + '/r']);
-    if (kind === 'support' && !st.atk) parts.push(['Aura', Math.round(st.range)]);
+    if (st.income) parts.push(['coin', 'Ingresos', '₽' + fmt(st.income * (1 + (st.incMul || 0))) + '/r']);
+    if (kind === 'support' && !st.atk) parts.push(['support', 'Aura', Math.round(st.range)]);
     else if (kind !== 'farm') {
-      if (st.dmg) parts.push(['Daño', st.dmg]);
-      if (st.pierce && kind !== 'pulse') parts.push(['Penetr.', st.pierce]);
-      parts.push(['Alcance', st.range > 9000 ? '∞' : Math.round(st.range)]);
-      parts.push(['Vel.', (1 / st.rate).toFixed(1) + '/s']);
-      if (st.moab) parts.push(['Jefes', '+' + st.moab]);
-      if (st.dtype) parts.push(['Tipo', DTYPE_NAMES[st.dtype]]);
-      if (st.camo) parts.push(['Camuflaje', '✔']);
+      if (st.dmg) parts.push(['fist', 'Daño', st.dmg]);
+      if (st.pierce && kind !== 'pulse') parts.push(['pierce', 'Penetr.', st.pierce]);
+      parts.push(['range', 'Alcance', st.range > 9000 ? '∞' : Math.round(st.range)]);
+      parts.push(['speed', 'Vel.', (1 / st.rate).toFixed(1) + '/s']);
+      if (st.moab) parts.push(['boss', 'Jefes', '+' + st.moab]);
+      if (st.dtype) parts.push([DT_IC[st.dtype] || 'star', 'Tipo', DTYPE_NAMES[st.dtype]]);
+      if (st.camo) parts.push(['eye', 'Camuflaje', 'Sí']);
     }
-    const box = $('#tstats'); if (box) box.innerHTML = parts.map(([a, b]) => `<span><small>${a}</small>${b}</span>`).join('');
+    const box = $('#tstats'); if (box) box.innerHTML = parts.map(([i, a, b]) => `<span>${ic(i)}<i><small>${a}</small>${b}</i></span>`).join('');
   },
   panelAction(act, data) {
     const g = this.game, t = this.selected; if (!g || !t) return;
     if (act === 'close') { this.selected = null; this.renderPanel(); return; }
+    if (act === 'info') { this.showTowerInfo(t.key, t.tiers); return; }
     if (act === 'tnext' || act === 'tprev') {
       const i = TARGETS.findIndex(x => x[0] === t.target);
       t.target = TARGETS[(i + (act === 'tnext' ? 1 : 3)) % 4][0];
@@ -878,6 +958,7 @@ export const UI = {
     });
     cv.addEventListener('contextmenu', ev => { ev.preventDefault(); this.placing = null; this.select(null); this.updateShop(); });
     $('#panel').addEventListener('click', ev => { const b = ev.target.closest('[data-act]'); if (b) this.panelAction(b.dataset.act, b.dataset); });
+    this.bindHold($('#panel'), el2 => { const t = this.selected; if (!t || t.hero) return; const [p, i] = el2.dataset.hold.split(',').map(Number); this.upDesc = this.upText(t.key, p, i); const d = $('#up-desc'); if (d) d.innerHTML = this.upDesc; });
     $('#go').onclick = () => this.goPress();
     $('#auto').onchange = ev => { if (this.game) this.game.autoStart = ev.target.checked; };
     $('#pause').onclick = () => this.setPause(true);
