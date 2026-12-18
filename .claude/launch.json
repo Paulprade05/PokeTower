@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "poketower", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5173 },
+    { "name": "poketower-prod", "runtimeExecutable": "npm", "runtimeArgs": ["run", "preview", "--", "--host"], "port": 4173 }
+  ]
+}

@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#e3350d">
+<meta name="description" content="Defensa de torres Pokémon">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PokéTower">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>PokéTower</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+</head>
+<body>
+<div id="stage">
+  <!-- MENÚ PRINCIPAL -->
+  <section id="menu" class="screen">
+    <div class="menu-bg"><i id="bgA"></i><i id="bgB"></i></div>
+    <div class="menu-shade"></div>
+    <header class="topbar">
+      <div class="player" title="Nivel de entrenador">
+        <div class="plv ol" id="plv">1</div>
+        <div class="pinfo"><b class="ol-s">Entrenador</b><div class="pxp"><i id="pxp"></i></div><small id="pxp-t"></small></div>
+      </div>
+      <div class="topbar-r">
+        <div class="coins"><i class="pcoin"></i><span class="ol" id="coins">0</span></div>
+        <button class="round-btn hidden" id="fs-btn" title="Pantalla completa">⛶</button>
+        <button class="round-btn mute-btn" title="Sonido">🔊</button>
+      </div>
+    </header>
+    <div class="logo">
+      <div class="logo-ball"></div>
+      <h1 class="ol">Poké<span>Tower</span></h1>
+      <p class="ol-s">Defensa de torres Pokémon</p>
+    </div>
+    <div class="menu-main">
+      <button id="btn-play" class="chunky green big-play"><span class="ol">JUGAR</span></button>
+      <button id="btn-continue" class="chunky blue hidden"><span class="ol">CONTINUAR</span><small id="continue-info"></small></button>
+    </div>
+    <nav class="menu-tiles">
+      <button class="tile" id="t-heroes"><span class="tile-pic"><img id="t-hero-img" alt=""></span><b class="ol-s">Héroes</b></button>
+      <button class="tile" id="t-know"><span class="tile-pic ico-know">✦</span><b class="ol-s">Conocimiento</b><em class="badge hidden" id="know-badge">0</em></button>
+      <button class="tile" id="t-powers"><span class="tile-pic ico-pow">⚡</span><b class="ol-s">Poderes</b></button>
+      <button class="tile" id="t-dex"><span class="tile-pic ico-dex">◉</span><b class="ol-s">Enemigos</b></button>
+      <button class="tile" id="t-help"><span class="tile-pic ico-help">?</span><b class="ol-s">Ayuda</b></button>
+    </nav>
+    <footer>Sprites y retratos: <a href="https://sprites.pmdcollab.org" target="_blank" rel="noopener">PMD SpriteCollab</a> (créditos a sus artistas) · Pokémon © Nintendo / Game Freak / Creatures · Fangame sin ánimo de lucro · v3.0</footer>
+  </section>
+
+  <!-- SELECCIÓN DE MAPA -->
+  <section id="maps-screen" class="screen sub hidden">
+    <header class="subbar"><button class="round-btn back" data-back>◀</button><h2 class="ol">Elige un mapa</h2><div class="tabs" id="map-tabs"></div></header>
+    <div id="maps" class="scroll"></div>
+  </section>
+
+  <!-- HÉROES -->
+  <section id="heroes-screen" class="screen sub hidden">
+    <header class="subbar"><button class="round-btn back" data-back>◀</button><h2 class="ol">Héroes</h2><div class="coins sm"><i class="pcoin"></i><span class="ol coins-v">0</span></div></header>
+    <div class="heroes-wrap">
+      <div id="hero-list" class="scroll"></div>
+      <div id="hero-detail"></div>
+    </div>
+  </section>
+
+  <!-- CONOCIMIENTO -->
+  <section id="know-screen" class="screen sub hidden">
+    <header class="subbar"><button class="round-btn back" data-back>◀</button><h2 class="ol">Conocimiento Pokémon</h2><div class="kpts"><span class="ol-s">Puntos</span><b class="ol" id="kpts">0</b></div><button class="chunky grey small reset-k" id="know-reset"><span class="ol-s">Reiniciar</span></button></header>
+    <p class="sub-hint">Gana puntos subiendo de nivel de entrenador (experiencia al terminar partidas). Cada nivel de una rama cuesta tantos puntos como su número y requiere el anterior.</p>
+    <div id="know-tree"></div>
+  </section>
+
+  <!-- PODERES -->
+  <section id="powers-screen" class="screen sub hidden">
+    <header class="subbar"><button class="round-btn back" data-back>◀</button><h2 class="ol">Tienda de Poderes</h2><div class="coins sm"><i class="pcoin"></i><span class="ol coins-v">0</span></div></header>
+    <p class="sub-hint">Los poderes se usan durante la partida desde el botón ⚡. Se compran con Pokémonedas, que ganas al terminar partidas.</p>
+    <div id="power-list"></div>
+  </section>
+
+  <!-- JUEGO -->
+  <section id="play" class="screen hidden">
+    <div id="field">
+      <canvas id="world"></canvas>
+      <canvas id="fx"></canvas>
+      <div id="hud">
+        <div class="hud-left">
+          <div class="chip"><i class="ico heart"></i><span id="lives" class="ol">0</span></div>
+          <div class="chip"><i class="ico coin">₽</i><span id="money" class="ol">0</span></div>
+        </div>
+        <div class="hud-right">
+          <div class="round-plate"><small class="ol-s" id="mode-tag"></small><div><small class="ol-s">RONDA</small><span id="round" class="ol">1/60</span></div><div class="rprog"><i id="rprog"></i></div></div>
+          <button id="pause" class="round-btn gear" title="Pausa (Esc)">⚙</button>
+        </div>
+      </div>
+      <div id="panel"></div>
+      <div id="abils"></div>
+      <div id="toasts"></div>
+      <div id="banner" class="ol"></div>
+      <div id="pow-wrap">
+        <button id="pow-btn" class="round-btn pow" title="Poderes">⚡</button>
+        <div id="pow-tray"></div>
+      </div>
+      <div id="go-wrap">
+        <label class="auto ol-s"><input type="checkbox" id="auto"> Auto</label>
+        <button id="go" class="go start" title="Espacio"><span class="go-ico">▶</span></button>
+      </div>
+    </div>
+    <aside id="shop">
+      <div class="dex-top"><i class="lens"></i><i class="led r"></i><i class="led y"></i><i class="led g"></i><span class="ol">POKÉMON</span></div>
+      <div id="shop-list"></div>
+    </aside>
+    <div id="tip"></div>
+  </section>
+
+  <!-- MODALES -->
+  <div class="modal" id="diff"><div class="box wide2">
+    <h3 class="ol" id="diff-title"></h3>
+    <div class="diff-tabs" id="diff-tabs"></div>
+    <div class="mode-list" id="mode-list"></div>
+    <div class="diff-foot">
+      <button class="hero-pick" id="diff-hero"></button>
+      <div class="diff-btns"><button class="chunky grey small" data-close><span class="ol-s">Cancelar</span></button><button class="chunky green" id="diff-go"><span class="ol">¡JUGAR!</span></button></div>
+    </div>
+  </div></div>
+  <div class="modal" id="pausem"><div class="box"><h3 class="ol">Pausa</h3>
+    <button class="chunky green" id="resume"><span class="ol">Continuar</span></button>
+    <button class="chunky blue" id="restart"><span class="ol">Reiniciar</span></button>
+    <button class="chunky red" id="quit"><span class="ol">Guardar y salir</span></button>
+    <button class="round-btn mute-btn dark">🔊</button></div></div>
+  <div class="modal" id="end"><div class="box"><h3 class="ol" id="end-title"></h3><p id="end-text"></p>
+    <div id="end-rewards"></div>
+    <button class="chunky green" id="end-free"><span class="ol">Modo libre</span></button>
+    <button class="chunky blue" id="end-retry"><span class="ol">Reintentar</span></button>
+    <button class="chunky grey" id="end-menu"><span class="ol">Menú</span></button></div></div>
+  <div class="modal" id="help"><div class="box wide"><h3 class="ol">Cómo jugar</h3>
+    <ul class="help">
+      <li>Los Pokémon de los equipos villanos recorren el camino. Si llegan al final pierdes vidas según las capas que les queden.</li>
+      <li>Cada enemigo esconde otros más débiles: derrota a <b>Zubat</b> y aparece un <b>Rattata</b>; un <b>Camerupt</b> suelta 4 <b>Weezing</b>…</li>
+      <li>Coloca Pokémon desde la Pokédex: arrástralo al mapa, o tócalo y luego toca el sitio (tócalo otra vez para cancelar). <b>Squirtle</b> y <b>Magikarp</b> sólo van en el <b>agua</b>. Cada uno tiene <b>3 rutas de 5 mejoras</b>: dos rutas como máximo y sólo una por encima del nivel 2. Al mejorar, <b>evolucionan</b>.</li>
+      <li><b>Héroes</b>: uno por partida, suben de nivel solos hasta el 20, desbloquean habilidades y evolucionan. Se desbloquean con <b>Pokémonedas</b>.</li>
+      <li><b>Conocimiento Pokémon</b>: mejoras permanentes que pagas con los puntos que ganas al subir de nivel de entrenador.</li>
+      <li><b>Modos</b>: cada dificultad tiene retos propios (Deflación, Inverso, Apocalipsis, Medio Dinero, Reto Élite…). Cada uno da su medalla.</li>
+      <li><b>Poderes</b> (botón ⚡): consumibles de la tienda para salvar una ronda difícil.</li>
+      <li>La partida se <b>guarda sola</b> al final de cada ronda: vuelve con <b>Continuar</b>.</li>
+      <li class="kb-only">Atajos: <kbd>Espacio</kbd> ronda / velocidad · <kbd>Q</kbd>…<kbd>J</kbd> Pokédex · <kbd>Z</kbd> héroe · <kbd>,</kbd> <kbd>.</kbd> <kbd>/</kbd> mejoras · <kbd>Tab</kbd> objetivo · <kbd>Supr</kbd> vender · <kbd>1-9</kbd> habilidades · <kbd>Esc</kbd> pausa.</li>
+    </ul><button class="chunky green" data-close><span class="ol">¡A jugar!</span></button></div></div>
+  <div class="modal" id="dex"><div class="box wide"><h3 class="ol">Enemigos</h3><div id="dex-list"></div><button class="chunky green" data-close><span class="ol">Cerrar</span></button></div></div>
+  <div id="loading"><div class="logo-ball"></div><span class="ol">Cargando…</span></div>
+</div>
+<script type="module" src="/src/main.js"></script>
+<div id="rotate"><div class="rot-phone"></div><b class="ol">Gira el móvil</b><p>PokéTower se juega en horizontal</p></div>
+</body>
+</html>
