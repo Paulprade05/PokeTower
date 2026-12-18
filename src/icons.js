@@ -45,14 +45,3 @@ const P = {
 };
 export const ic = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[name] || P.star}</svg>`;
 
-// icono de una mejora según lo que hace (deducido de su descripción)
-const RULES = [
-  [/camufl|detect/i, 'eye'], [/dinero|₽|ingres|venta|moneda/i, 'coin'],
-  [/hielo|congel|ralent|frío|nieve/i, 'snow'], [/fuego|quem|llama|ascua|calor/i, 'flame'], [/veneno|tóxic|ácido|lodo/i, 'poison'],
-  [/eléctr|rayo|parali|chispa|voltio/i, 'bolt'], [/explos|bomba|estall|onda/i, 'boom'], [/psíqu|mente|telequin/i, 'psy'],
-  [/agua|burbuj|hidro|marea/i, 'drop'], [/hoja|planta|semilla|enreda/i, 'leaf'], [/dragón|dracó/i, 'dragon'],
-  [/púa|espina|clavo/i, 'spikes'], [/jefe|dirigible|gigante/i, 'boss'], [/penetr|atraviesa/i, 'pierce'],
-  [/alcance|vista|lejos/i, 'range'], [/rápid|velocidad|ritmo|cadencia/i, 'speed'], [/daño|golpe|fuerza|potencia/i, 'fist'],
-  [/aliad|cercan.*pokémon|aura|equipo/i, 'support'], [/evoluc/i, 'evo'],
-];
-export function upIcon(text) { for (const [re, n] of RULES) if (re.test(text)) return n; return 'star'; }

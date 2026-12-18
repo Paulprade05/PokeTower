@@ -561,6 +561,9 @@ kbd { font: 600 10px/1 Fredoka, system-ui; background: rgba(0,0,0,.28); color: #
 .up-own em { font-style: normal; font-family: 'Lilita One'; color: #fff; font-size: 17px; text-shadow: 0 1px 0 var(--ink); }
 .up-own .pips { width: 100%; }
 .uico { display: grid; place-items: center; flex: none; border-radius: 50%; border: 3px solid var(--ink); background: radial-gradient(circle at 35% 30%, #fff, color-mix(in srgb, var(--pc, #8fd3ff) 45%, #fff)); }
+.uico.upk { position: relative; border: 0; border-radius: 0; background: none; filter: drop-shadow(0 2px 0 rgba(0,0,0,.25)); }
+.uico.upk .upi { position: absolute; left: -9%; top: -9%; width: 118%; height: 118%; display: block; }
+.uico.upk.sm .upi { left: 0; top: 0; width: 100%; height: 100%; }
 .uico.sm { display: inline-grid; width: 30px; height: 30px; font-size: 18px; vertical-align: middle; margin-right: 6px; float: left; }
 .up2 { position: relative; display: flex; align-items: center; gap: 7px; width: 100%; min-height: 58px; padding: 5px 8px 5px 6px; text-align: left; border-radius: 14px; border: 3px solid var(--ink);
   box-shadow: inset 0 -4px 0 rgba(0,0,0,.18), 0 3px 0 var(--ink); transition: transform .08s, filter .1s; color: #fff; }

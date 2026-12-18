@@ -5,7 +5,8 @@ import { W, H, VIEW_MX, VIEW_MY, ENEMIES, ENEMY_ORDER, ENEMY_INFO, DTYPE_NAMES, 
 import { Game } from './game.js';
 import { SPR } from './sprites.js';
 import { Overlay } from './render.js';
-import { ic, upIcon } from './icons.js';
+import { ic } from './icons.js';
+import { upgradeIcon } from './upicons.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
@@ -467,7 +468,7 @@ export const UI = {
         const tier = i + 1, own = tier <= u[p], next = tier === u[p] + 1, cost = upgradeXp(k, i);
         const can = open && next && xp >= cost;
         html += `<button class="tnode${own ? ' own' : next ? ' next' : ''}${can ? ' can' : ''}${tier === 5 ? ' t5' : ''}" data-p="${p}" data-hold="${p},${i}">
-          <small>${tier}</small><span class="uico">${ic(upIcon(up[0] + ' ' + up[2]))}</span><b>${up[0]}</b><em>${own ? ic('check') : (next && open ? '' : ic('lock') + ' ') + fmt(cost) + ' XP'}</em></button>`;
+          <small>${tier}</small><span class="uico upk">${upgradeIcon(k, p, i)}</span><b>${up[0]}</b><em>${own ? ic('check') : (next && open ? '' : ic('lock') + ' ') + fmt(cost) + ' XP'}</em></button>`;
       });
       html += `</div></div>`;
     });
@@ -685,12 +686,12 @@ export const UI = {
         else {
           const u = path.up[tier], evoTo = this.stageAfter(t, i);
           const evo = evoTo !== stg ? `<img class="evo-pic" src="${SPR.portrait(D.evo[evoTo])}" alt="" title="Evoluciona">` : '';
-          const head = `<span class="uico">${ic(upIcon(u[0] + ' ' + u[2]))}</span><span class="ut"><small>Nv ${tier + 1} · ${path.name}</small><b>${u[0]}</b></span>`;
+          const head = `<span class="uico upk">${upgradeIcon(t.key, i, tier)}</span><span class="ut"><small>Nv ${tier + 1} · ${path.name}</small><b>${u[0]}</b></span>`;
           if (s.why === 'lock') btn = `<div class="up2 locked" data-hold="${i},${tier}">${head}<span class="cost lk">${ic('lock')}</span></div>`;
           else if (s.why === 'xp') btn = `<div class="up2 locked xp" data-hold="${i},${tier}">${head}<span class="cost lk">${ic('lock')}<small>${fmt(upgradeXp(t.key, tier))} XP</small></span></div>`;
           else btn = `<button class="up2 ${s.ok ? 'ok' : 'poor'}" data-act="up" data-p="${i}" data-hold="${i},${tier}">${evo}${head}<span class="cost ol">₽${fmt(s.cost)}</span><kbd>${[',', '.', '/'][i]}</kbd></button>`;
         }
-        html += `<div class="upath" style="--pc:${PATH_COL[i]}"><div class="up-own" ${own ? `data-hold="${i},${tier - 1}"` : ''}><span class="uico">${own ? ic(upIcon(own[0] + ' ' + own[2])) : `<em>${i + 1}</em>`}</span><span class="pips">${pips}</span></div>${btn}</div>`;
+        html += `<div class="upath" style="--pc:${PATH_COL[i]}"><div class="up-own" ${own ? `data-hold="${i},${tier - 1}"` : ''}><span class="uico${own ? ' upk' : ''}">${own ? upgradeIcon(t.key, i, tier - 1) : `<em>${i + 1}</em>`}</span><span class="pips">${pips}</span></div>${btn}</div>`;
       });
       html += `<div class="up-desc" id="up-desc">${this.upDesc || `${ic('info')} Mantén pulsada una mejora para ver qué hace`}</div>`;
     }
@@ -703,7 +704,7 @@ export const UI = {
   // descripción de una mejora (para el panel, la Pokédex y Mis Pokémon)
   upText(key, p, tier) {
     const T = TOWERS[key], u = T.paths[p].up[tier];
-    return `<span class="uico sm" style="--pc:${PATH_COL[p]}">${ic(upIcon(u[0] + ' ' + u[2]))}</span><span><b>${u[0]}</b> <small>${T.paths[p].name} · Nv ${tier + 1}</small><br>${u[2]}</span>`;
+    return `<span class="uico sm upk">${upgradeIcon(key, p, tier)}</span><span><b>${u[0]}</b> <small>${T.paths[p].name} · Nv ${tier + 1}</small><br>${u[2]}</span>`;
   },
   // mantener pulsado (táctil) o pasar el ratón (PC) muestra la ayuda; un toque largo no compra
   bindHold(root, show) {
@@ -736,7 +737,7 @@ export const UI = {
         const et = evoTier(T.evo.length, tier);
         const cost = g ? g.price(u[1], -999, -999) : u[1];
         grid += `<div class="dx-t${own ? ' own' : ''}${lock ? ' lock' : ''}${tier === 5 ? ' t5' : ''}" data-hold="${p},${i}" tabindex="0">
-          <small>${tier}</small><span class="uico">${ic(upIcon(u[0] + ' ' + u[2]))}</span><b>${u[0]}</b><em>${lock ? ic('lock') + ' ' + fmt(upgradeXp(key, i)) + ' XP' : '₽' + fmt(cost)}</em>${et > 0 ? `<img class="dx-evo" src="${SPR.portrait(T.evo[et])}" alt="" title="Evoluciona">` : ''}</div>`;
+          <small>${tier}</small><span class="uico upk">${upgradeIcon(key, p, i)}</span><b>${u[0]}</b><em>${lock ? ic('lock') + ' ' + fmt(upgradeXp(key, i)) + ' XP' : '₽' + fmt(cost)}</em>${et > 0 ? `<img class="dx-evo" src="${SPR.portrait(T.evo[et])}" alt="" title="Evoluciona">` : ''}</div>`;
       });
       grid += `</div>`;
     });
