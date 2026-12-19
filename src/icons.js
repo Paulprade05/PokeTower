@@ -1,59 +1,797 @@
-// ====== Iconos SVG propios (estilo cartoon con contorno) ======
-const K = '#1a1206';
-const P = {
-  sword: `<path d="M18.5 2.5 21.5 5.5 10 17 7 14Z" fill="#dfe7f2" stroke="${K}" stroke-width="1.6" stroke-linejoin="round"/><path d="M5 12.5 11.5 19l-2 2-6.5-6.5Z" fill="#c9a23a" stroke="${K}" stroke-width="1.6" stroke-linejoin="round"/><path d="m4.5 17.5-2 2 2 2 2-2Z" fill="#8a5a2a" stroke="${K}" stroke-width="1.4"/>`,
-  shield: `<path d="M12 2.5 20 5.5v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10v-6Z" fill="#5aa0f0" stroke="${K}" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 5v14c3-1.2 5.5-4 5.5-7.5V7.2Z" fill="#3a7ad0"/>`,
-  sprout: `<path d="M12 21v-8" stroke="${K}" stroke-width="2.2" stroke-linecap="round"/><path d="M12 13C12 8 8 6 3.5 6.5 3.5 11 7 13.5 12 13Z" fill="#7ad65a" stroke="${K}" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 11c0-4 3-6.5 8.5-6 0 4.5-3.5 7-8.5 6Z" fill="#5ac04a" stroke="${K}" stroke-width="1.6" stroke-linejoin="round"/>`,
-  flame: `<path d="M12 22c-4.5 0-7.5-3-7.5-7 0-3.5 2.5-5.5 3.5-8.5C9.5 8 10.5 9.5 11 11c.5-3.5 2.5-6.5 5-8.5 0 4 4 7 4 12 0 4.5-3.5 7.5-8 7.5Z" fill="#ff7a2a" stroke="${K}" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 20c-2 0-3.5-1.3-3.5-3.3 0-2 1.6-3 2.2-4.8.8 1 1.2 2 1.3 3 .6-1.5 1.5-2.5 2.6-3.2.4 1.8.9 3 .9 5 0 2-1.5 3.3-3.5 3.3Z" fill="#ffd34a"/>`,
-  skull: `<path d="M12 2.5c-5 0-8.5 3.4-8.5 8 0 2.6 1.2 4.4 3 5.5V20h11v-4c1.8-1.1 3-2.9 3-5.5 0-4.6-3.5-8-8.5-8Z" fill="#f2efe6" stroke="${K}" stroke-width="1.6" stroke-linejoin="round"/><circle cx="8.6" cy="11" r="2.2" fill="${K}"/><circle cx="15.4" cy="11" r="2.2" fill="${K}"/><path d="M10 20v-2.5M14 20v-2.5M12 14.2l-1 2h2Z" stroke="${K}" stroke-width="1.4" fill="${K}"/>`,
-  crown: `<path d="M3 8 7.5 12 12 5l4.5 7L21 8l-2 11H5Z" fill="#ffd34a" stroke="${K}" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="14.5" r="1.8" fill="#ff4f6a" stroke="${K}" stroke-width="1.1"/><path d="M5 19h14" stroke="${K}" stroke-width="1.6"/>`,
-  ball: `<circle cx="12" cy="12" r="9.5" fill="#fff" stroke="${K}" stroke-width="1.8"/><path d="M2.5 12a9.5 9.5 0 0 1 19 0Z" fill="#e3350d" stroke="${K}" stroke-width="1.8"/><circle cx="12" cy="12" r="3" fill="#fff" stroke="${K}" stroke-width="1.8"/>`,
-  reverse: `<path d="M5 9a7.5 7.5 0 0 1 13-2.5" fill="none" stroke="${K}" stroke-width="4.4" stroke-linecap="round"/><path d="M5 9a7.5 7.5 0 0 1 13-2.5" fill="none" stroke="#5ad0ff" stroke-width="2.4" stroke-linecap="round"/><path d="m19.5 2.5.5 6-6-.5Z" fill="#5ad0ff" stroke="${K}" stroke-width="1.4" stroke-linejoin="round"/><path d="M19 15a7.5 7.5 0 0 1-13 2.5" fill="none" stroke="${K}" stroke-width="4.4" stroke-linecap="round"/><path d="M19 15a7.5 7.5 0 0 1-13 2.5" fill="none" stroke="#ff8a5a" stroke-width="2.4" stroke-linecap="round"/><path d="m4.5 21.5-.5-6 6 .5Z" fill="#ff8a5a" stroke="${K}" stroke-width="1.4" stroke-linejoin="round"/>`,
-  meteor: `<path d="M3 3l9 6M6 2l7 8M2 7l9 5" stroke="#ff9a3a" stroke-width="2" stroke-linecap="round"/><circle cx="15" cy="15" r="6.5" fill="#8a5a46" stroke="${K}" stroke-width="1.6"/><circle cx="13" cy="13.5" r="1.6" fill="#5a3a2c"/><circle cx="17" cy="17" r="1.2" fill="#5a3a2c"/>`,
-  bolt: `<path d="M13.5 2 4.5 13.5h6L9 22l10-12.5h-6Z" fill="#ffe14a" stroke="${K}" stroke-width="1.6" stroke-linejoin="round"/>`,
-  coin: `<circle cx="12" cy="12" r="9" fill="#ffd34a" stroke="${K}" stroke-width="1.6"/><circle cx="12" cy="12" r="6" fill="none" stroke="#c89212" stroke-width="1.4"/><path d="M10 8.5h3a2 2 0 0 1 0 4h-3V8.5Zm0 0v7" fill="none" stroke="#8a5a00" stroke-width="1.6" stroke-linecap="round"/>`,
-  halfcoin: `<circle cx="12" cy="12" r="9" fill="#ffd34a" stroke="${K}" stroke-width="1.6"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="#6a6a7a" stroke="${K}" stroke-width="1.6"/>`,
-  deflate: `<circle cx="12" cy="10" r="7.5" fill="#ffd34a" stroke="${K}" stroke-width="1.6"/><path d="M12 6v6m-3-2.5 3 3 3-3" fill="none" stroke="#8a5a00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 21h12" stroke="${K}" stroke-width="2.2" stroke-linecap="round"/>`,
-  heart: `<path d="M12 21S3 15.5 3 9a4.8 4.8 0 0 1 9-2.3A4.8 4.8 0 0 1 21 9c0 6.5-9 12-9 12Z" fill="#ff4f6a" stroke="${K}" stroke-width="1.6" stroke-linejoin="round"/><path d="M7 8.5a2 2 0 0 1 2-2" stroke="#ffc2cc" stroke-width="1.6" stroke-linecap="round"/>`,
-  boss: `<circle cx="12" cy="12" r="9" fill="#9a5af0" stroke="${K}" stroke-width="1.6"/><path d="M7 9.5 10 11M17 9.5 14 11" stroke="${K}" stroke-width="1.8" stroke-linecap="round"/><path d="M8 16c2.5-2 5.5-2 8 0" fill="none" stroke="${K}" stroke-width="1.8" stroke-linecap="round"/><path d="M5 5 2.5 2.5M19 5l2.5-2.5" stroke="${K}" stroke-width="2" stroke-linecap="round"/>`,
-  trophy: `<path d="M7 3h10v6a5 5 0 0 1-10 0Z" fill="#ffd34a" stroke="${K}" stroke-width="1.6" stroke-linejoin="round"/><path d="M7 5H3.5c0 3 1.5 4.5 3.8 4.8M17 5h3.5c0 3-1.5 4.5-3.8 4.8" fill="none" stroke="${K}" stroke-width="1.6"/><path d="M10 14h4l1 4H9Z" fill="#c89212" stroke="${K}" stroke-width="1.4"/><path d="M6.5 21h11" stroke="${K}" stroke-width="2.4" stroke-linecap="round"/>`,
-  target: `<circle cx="12" cy="12" r="9" fill="#fff" stroke="${K}" stroke-width="1.6"/><circle cx="12" cy="12" r="6" fill="#ff5a4a" stroke="${K}" stroke-width="1.2"/><circle cx="12" cy="12" r="3" fill="#fff" stroke="${K}" stroke-width="1.2"/><circle cx="12" cy="12" r="1" fill="${K}"/>`,
-  pierce: `<path d="M2.5 12h15" stroke="${K}" stroke-width="4" stroke-linecap="round"/><path d="M2.5 12h15" stroke="#dfe7f2" stroke-width="2" stroke-linecap="round"/><path d="m16 7 6 5-6 5Z" fill="#dfe7f2" stroke="${K}" stroke-width="1.5" stroke-linejoin="round"/><circle cx="8" cy="7" r="2.3" fill="#ff7a8a" stroke="${K}" stroke-width="1.2"/><circle cx="11" cy="17" r="2.3" fill="#ff7a8a" stroke="${K}" stroke-width="1.2"/>`,
-  range: `<circle cx="12" cy="12" r="9.3" fill="none" stroke="${K}" stroke-width="1.6" stroke-dasharray="3 2.2"/><circle cx="12" cy="12" r="5.5" fill="#8fd3ff" stroke="${K}" stroke-width="1.5"/><circle cx="12" cy="12" r="1.8" fill="${K}"/>`,
-  speed: `<circle cx="13" cy="13" r="8.5" fill="#fff" stroke="${K}" stroke-width="1.6"/><path d="M13 13 17 8.5" stroke="#e3350d" stroke-width="2.2" stroke-linecap="round"/><circle cx="13" cy="13" r="1.4" fill="${K}"/><path d="M10.5 2h5" stroke="${K}" stroke-width="2.2" stroke-linecap="round"/><path d="M2 9h3M1.5 13h3M2 17h3" stroke="${K}" stroke-width="1.6" stroke-linecap="round"/>`,
-  fist: `<path d="M6 10V7.5a1.8 1.8 0 0 1 3.6 0V6a1.8 1.8 0 0 1 3.6 0v.5a1.8 1.8 0 0 1 3.6 0V8a1.8 1.8 0 0 1 3.4.8V14c0 4-3 7-7 7h-1c-3.5 0-6.2-2.6-6.2-6v-3a1.6 1.6 0 0 1 3.2 0" fill="#ffcf9a" stroke="${K}" stroke-width="1.5" stroke-linejoin="round"/>`,
-  eye: `<path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12Z" fill="#fff" stroke="${K}" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="12" r="4" fill="#3f9a46" stroke="${K}" stroke-width="1.4"/><circle cx="12" cy="12" r="1.6" fill="${K}"/>`,
-  snow: `<path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7" stroke="${K}" stroke-width="4" stroke-linecap="round"/><path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7" stroke="#bff3ff" stroke-width="2" stroke-linecap="round"/>`,
-  drop: `<path d="M12 2.5S5 10.5 5 15a7 7 0 0 0 14 0c0-4.5-7-12.5-7-12.5Z" fill="#4fb0ff" stroke="${K}" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.8 15a3.2 3.2 0 0 0 2.4 3.1" stroke="#d8f0ff" stroke-width="1.6" stroke-linecap="round"/>`,
-  poison: `<path d="M12 2.5S5 10.5 5 15a7 7 0 0 0 14 0c0-4.5-7-12.5-7-12.5Z" fill="#a15ad1" stroke="${K}" stroke-width="1.6" stroke-linejoin="round"/><circle cx="10" cy="15" r="1.6" fill="#e0b6ff"/><circle cx="14" cy="12.5" r="1" fill="#e0b6ff"/>`,
-  boom: `<path d="m12 1.5 2.3 5 5.2-2-1.8 5.3 5 2.2-5 2.2 1.8 5.3-5.2-2-2.3 5-2.3-5-5.2 2 1.8-5.3-5-2.2 5-2.2-1.8-5.3 5.2 2Z" fill="#ffb347" stroke="${K}" stroke-width="1.5" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.5" fill="#fff3c4"/>`,
-  psy: `<circle cx="12" cy="12" r="9.5" fill="#ff7ad9" stroke="${K}" stroke-width="1.6"/><path d="M12 12m-6 0a6 6 0 1 0 6-6 4 4 0 1 0 4 4 2 2 0 1 0-2 2" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>`,
-  leaf: `<path d="M4 20C4 10 9 4 21 3c0 11-6 17-17 17Z" fill="#5fd35a" stroke="${K}" stroke-width="1.6" stroke-linejoin="round"/><path d="M4 20 14 10" stroke="#2c8a2a" stroke-width="1.6" stroke-linecap="round"/>`,
-  star: `<path d="m12 2 3 6.3 6.8.9-5 4.7 1.3 6.8L12 17.4l-6.1 3.3 1.3-6.8-5-4.7 6.8-.9Z" fill="#ffd34a" stroke="${K}" stroke-width="1.6" stroke-linejoin="round"/>`,
-  evo: `<path d="m12 2 2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2Z" fill="#fff6a8" stroke="${K}" stroke-width="1.5" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.4" fill="#9fe0ff"/>`,
-  dragon: `<path d="M3 20c3-1 5-3 6-6-2 .5-3.5 0-4.5-1.5C7 12 9 11 10 9 9 7.5 9.5 5 11.5 3.5c.5 2 2 3 4 3.5 2 .5 4.5 2 5.5 4.5-2 0-3.5.5-4.5 2 1.5 3 0 6.5-3.5 7.5Z" fill="#ffb347" stroke="${K}" stroke-width="1.5" stroke-linejoin="round"/><circle cx="14.5" cy="8.5" r="1" fill="${K}"/>`,
-  info: `<circle cx="12" cy="12" r="9.5" fill="#4f9bff" stroke="${K}" stroke-width="1.6"/><circle cx="12" cy="7.3" r="1.6" fill="#fff"/><path d="M12 11v6.5" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>`,
-  lock: `<rect x="4.5" y="10" width="15" height="11" rx="2.5" fill="#ffd34a" stroke="${K}" stroke-width="1.6"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10" fill="none" stroke="${K}" stroke-width="2"/><circle cx="12" cy="15.5" r="1.6" fill="${K}"/>`,
-  gear: `<path d="M10 1h4v3l2.6 1 2.2-2.1 2.8 2.8L19.5 8l1 2.5h3v4h-3l-1 2.5 2.1 2.2-2.8 2.8-2.2-2.1-2.6 1v3h-4v-3l-2.6-1-2.2 2.1-2.8-2.8L4.5 17l-1-2.5h-3v-4h3l1-2.5-2.1-2.2 2.8-2.8L7.4 5l2.6-1Z" fill="#fff" stroke="${K}" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12.5" r="3.2" fill="#5b6885" stroke="${K}" stroke-width="2"/>`,
-  sound: `<path d="M2 8.5h4L12 3v18l-6-5.5H2Z" fill="#fff" stroke="${K}" stroke-width="2" stroke-linejoin="round"/><path d="M15.5 8.5q3 3.5 0 7M18.5 5.5q5 6.5 0 13" fill="none" stroke="${K}" stroke-width="5"/><path d="M15.5 8.5q3 3.5 0 7M18.5 5.5q5 6.5 0 13" fill="none" stroke="#fff" stroke-width="2"/>`,
-  mute: `<path d="M2 8.5h4L12 3v18l-6-5.5H2Z" fill="#fff" stroke="${K}" stroke-width="2" stroke-linejoin="round"/><path d="m15 9 7 7M22 9l-7 7" stroke="${K}" stroke-width="5.5"/><path d="m15 9 7 7M22 9l-7 7" stroke="#ff6a5a" stroke-width="2.5"/>`,
-  full: `<path d="M2 9V2h7v3.5H5.5V9ZM22 9V2h-7v3.5h3.5V9ZM2 15v7h7v-3.5H5.5V15ZM22 15v7h-7v-3.5h3.5V15Z" fill="#fff" stroke="${K}" stroke-width="2" stroke-linejoin="round"/>`,
-  prev: `<path d="M16.5 3v18L5 12Z" fill="#fff" stroke="${K}" stroke-width="2" stroke-linejoin="round"/>`,
-  next: `<path d="M7.5 3v18L19 12Z" fill="#fff" stroke="${K}" stroke-width="2" stroke-linejoin="round"/>`,
-  fast: `<path d="M2 4v16l9.5-8ZM11.5 4v16l10-8Z" fill="#fff" stroke="${K}" stroke-width="2" stroke-linejoin="round"/>`,
-  book: `<path d="M2 4.5c4-1.5 7.5-1 10 1 2.5-2 6-2.5 10-1V19c-4-1.5-7.5-1-10 1-2.5-2-6-2.5-10-1Z" fill="#fff" stroke="${K}" stroke-width="2" stroke-linejoin="round"/><path d="M12 5.5V20M5 9h4M5 12.5h4M15 9h4M15 12.5h4" stroke="${K}" stroke-width="1.8"/>`,
-  help: `<path d="M6.5 8.5C6.5 4.5 9 2.5 12.2 2.5s5.8 2 5.8 5.3c0 3.7-4 4-4 7h-4c0-4.5 3.8-4.8 3.8-6.8 0-1-.7-1.6-1.7-1.6s-1.8.8-1.8 2.1ZM10 17h4v4.5h-4Z" fill="#fff" stroke="${K}" stroke-width="2" stroke-linejoin="round"/>`,
-  potion: `<path d="M9 2h6v5l4 5v9.5H5V12l4-5Z" fill="#ff7ad9" stroke="${K}" stroke-width="2" stroke-linejoin="round"/><path d="M9 2h6v4H9Z" fill="#cfd5e2" stroke="${K}" stroke-width="2" stroke-linejoin="round"/><path d="M12 11.5v7M8.5 15h7" stroke="#fff" stroke-width="2.6"/>`,
-  ban: `<circle cx="12" cy="12" r="9.5" fill="#ff6a5a" stroke="${K}" stroke-width="2"/><path d="M6.5 17.5l11-11" stroke="#fff" stroke-width="3.5"/>`,
-  unlock: `<rect x="4.5" y="10" width="15" height="11" rx="2.5" fill="#8be05a" stroke="${K}" stroke-width="2"/><path d="M8 10V7a4 4 0 0 1 7.6-1.8" fill="none" stroke="${K}" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="15.5" r="1.8" fill="${K}"/>`,
-  check: `<circle cx="12" cy="12" r="9.5" fill="#5be36b" stroke="${K}" stroke-width="1.6"/><path d="m7.5 12.5 3 3 6-6.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`,
-  sell: `<circle cx="12" cy="12" r="9" fill="#ffd34a" stroke="${K}" stroke-width="1.6"/><path d="M8 12h8M14 9l3 3-3 3" fill="none" stroke="#8a5a00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`,
-  spikes: `<path d="M2 20 6 9l4 11M8 20l4-14 4 14M14 20l4-11 4 11" fill="#9aa3ad" stroke="${K}" stroke-width="1.5" stroke-linejoin="round"/>`,
-  support: `<circle cx="12" cy="12" r="9.5" fill="#5be36b" stroke="${K}" stroke-width="1.6"/><path d="M12 7v10M7 12h10" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`,
-  mystic: `<path d="M12 2.5 18 9l-6 12.5L6 9Z" fill="#b68cff" stroke="${K}" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 9h12M12 2.5 9.5 9l2.5 12.5L14.5 9Z" fill="none" stroke="#e0b6ff" stroke-width="1.2"/>`,
-  water: `<path d="M2 9c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M2 15c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2" fill="none" stroke="${K}" stroke-width="4" stroke-linecap="round"/><path d="M2 9c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M2 15c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2" fill="none" stroke="#4fb0ff" stroke-width="2" stroke-linecap="round"/>`,
-  medal: `<path d="M7 2h4l1 6-3.5 1Zm10 0h-4l-1 6 3.5 1Z" fill="#4f9bff" stroke="${K}" stroke-width="1.3" stroke-linejoin="round"/><circle cx="12" cy="15" r="6.5" fill="#ffd34a" stroke="${K}" stroke-width="1.6"/><path d="m12 11.5 1.1 2.2 2.4.3-1.8 1.7.5 2.4-2.2-1.2-2.2 1.2.5-2.4-1.8-1.7 2.4-.3Z" fill="#fff6c8"/>`,
-  close: `<circle cx="12" cy="12" r="9.5" fill="#fff" stroke="${K}" stroke-width="1.6"/><path d="m8.5 8.5 7 7m0-7-7 7" stroke="${K}" stroke-width="2.4" stroke-linecap="round"/>`,
+// ====== Iconos de interfaz en pixel art ======
+// Cada icono es una cuadrícula de 14x14 dibujada a mano; el contorno de 1 píxel se añade al pintarla (16x16).
+const PAL = {
+  k: '#1a1206', w: '#ffffff', s: '#c3cfe2', g: '#8792a8', d: '#4a5670',
+  r: '#e8402a', R: '#a31f16', p: '#ffa497', y: '#ffd34a', Y: '#fff2a8', o: '#e8962a', O: '#a35a0a',
+  b: '#4f9bff', B: '#2a5fc0', c: '#b4e6ff', e: '#58cc46', E: '#2c8a36', l: '#c6f58c',
+  v: '#a866dc', V: '#6a349c', q: '#e2c0ff', m: '#ff7ad9', M: '#b83e9a',
+  t: '#a8703c', T: '#6a4020', f: '#ffd2a4', F: '#d08c5a',
 };
-export const ic = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[name] || P.star}</svg>`;
+const re = (g, a, b) => [...g].map(ch => { const i = a.indexOf(ch); return i < 0 ? ch : b[i]; }).join('');
+const flip = g => g.trim().split('\n').map(r => [...r.padEnd(14, '.')].reverse().join('')).join('\n');
 
+const G = {
+  sword: `
+...........www
+..........wssg
+.........wssg.
+........wssg..
+.......wssg...
+......wssg....
+.y...wssg.....
+.yy.wssg......
+..yysgg.......
+...yyy........
+..tOyyy.......
+.ttT..yy......
+ytT....y......
+yy............`,
+  shield: `
+......ww......
+...wwwbbBBB...
+.wwbbbbbBBBBB.
+.wbbbbbbBBBBB.
+.wbbbbbbBBBBB.
+.wbbbbbbBBBBB.
+.wbbbbbbBBBBB.
+.wbbbbbbBBBBB.
+..wbbbbbBBBB..
+..wbbbbbBBBB..
+...wbbbbBBB...
+....wbbbBB....
+.....wbbB.....
+......bB......`,
+  sprout: `
+..............
+.eee.....eeee.
+.elee...elleee
+.ellee.eelleeE
+.eelleeelleeE.
+..eelleleeEE..
+...eeeeEEE....
+.....EeE......
+......eE......
+......eE......
+......eE......
+...ttttTTT....
+..tttttTTTTT..
+.ttttttTTTTTT.`,
+  flame: `
+......r.......
+......rr......
+..r..rrr..r...
+..rr.rrrr.rr..
+..rrrrorrrrr..
+.rrrrooorrrR..
+.rrroooorrrR..
+.rrooyyoorrrR.
+.rrooyyyoorrR.
+.rroyyyyyoorR.
+.rroyyYYyyorR.
+..rooyYYyyoR..
+..rrooyyyoRR..
+....rrRRRR....`,
+  skull: `
+....wwwwww....
+..wwwwwwwwss..
+.wwwwwwwwwwss.
+.wwwwwwwwwwss.
+.wkkkwwwkkkws.
+.wkkkwwwkkkws.
+.wkkkwwwkkkws.
+.wwwwwkkwwwws.
+..wwwwkkwwss..
+...wwwwwwss...
+...wkwkwkws...
+...wkwkwkws...
+...wwwwwsss...
+..............`,
+  crown: `
+..............
+......yy......
+r.....yy.....r
+y....yYyy....y
+yy...yYyy...yo
+yyy.yyYyyo.yyo
+yYyyyYYyyyyyoo
+yYyyyYyyyyyyoo
+yYyyyyyyyyyyoo
+yYyryyrryyryoo
+.yyyyyrryyyyo.
+.oooooooooooo.
+.YYyyyyyyyyoO.
+..............`,
+  ball: `
+....rrrrrr....
+..rrrrrrrrRR..
+.rrpprrrrrrRR.
+.rpprrrrrrrRR.
+rrprrrkkrrrrRR
+rrrrrkwwkrrRRR
+kkkkkwwwwkkkkk
+kkkkkwwwwkkkkk
+wwwwwkwwkwwwss
+wwwwwwkkwwwwss
+.wwwwwwwwwwss.
+.wwwwwwwwwsss.
+..wwwwwwssss..
+....ssssss....`,
+  reverse: `
+.....bbbb...b.
+...bbbbbbbb.bb
+..bbbb..bbbbbb
+.bbb......bbbb
+.bb......bbbbb
+..............
+..............
+..............
+..............
+ooooo......oo.
+oooo......ooo.
+oooooo..oooo..
+oo.oooooooo...
+.o...oooo.....`,
+  meteor: `
+o...o.........
+yo...o........
+.yo..yo..o....
+..yo..yo..o...
+o..yyttttt....
+yo.yttttttTt..
+.yyttfttttTTT.
+..ytfttTTttTT.
+..yttttTTtttTT
+...tttttttttTT
+...ttTtttTTtTT
+...tttttTTtTT.
+....ttttttTTT.
+......TTTTT...`,
+  bolt: `
+.......YYyy...
+......YYyy....
+.....YYyy.....
+....YYyy......
+...YYyy.......
+..YYyyyyyy....
+.YYyyyyyyo....
+.....yyyo.....
+....yyyo......
+....yyo.......
+...yyo........
+...yo.........
+..yo..........
+..o...........`,
+  coin: `
+....yyyyyy....
+..yyYYYYyyyy..
+.yYYyyyyyyyoo.
+.yYyyOOOOyyyo.
+yYyyyOyyyOyyoo
+yYyyyOyyyOyyoo
+yyyyyOyyyOyyoo
+yyyyyOOOOyyyoo
+yyyyOOOOyyyyoo
+yyyyyOyyyyyooo
+.yyyyOyyyyyoo.
+.yoyyyyyyyooo.
+..oooyyooooo..
+....oooooo....`,
+  halfcoin: `
+....yyyk......
+..yyYYyk.ddd..
+.yYYyyyk.dddd.
+.yYyyOOk.dddd.
+yYyyyOyk.ddddd
+yYyyyOyk.ddddd
+yyyyyOyk.ddddd
+yyyyyOOk.ddddd
+yyyyOOOk.ddddd
+yyyyyOyk.ddddd
+.yyyyOyk.dddd.
+.yoyyyyk.dddd.
+..oooyyk.ddd..
+....oook......`,
+  deflate: `
+.....yyyy.....
+...yyYYyyyy...
+..yYyyyyyyoo..
+..yYyOOOOyoo..
+.yYyyOyyOyyoo.
+.yyyyOOOOyyoo.
+..yyyOyyyyoo..
+..yyyOyyyooo..
+....oooooo....
+..............
+.....rrrR.....
+...rrrrrRRR...
+....rrrRRR....
+......rR......`,
+  heart: `
+..............
+..rrrr..rrrr..
+.rpprrrrrrrrR.
+rppprrrrrrrrRR
+rpprrrrrrrrrRR
+rprrrrrrrrrrRR
+rrrrrrrrrrrrRR
+.rrrrrrrrrrRR.
+..rrrrrrrrRR..
+...rrrrrrRR...
+....rrrrRR....
+.....rrRR.....
+......rR......
+..............`,
+  boss: `
+V............V
+VV..........VV
+VvV.vvvvvv.VvV
+.VvvqqvvvvvvV.
+..vqqvvvvvvv..
+.vqvvvvvvvvvV.
+.vkkvvvvvvkkV.
+.vykkvvvvkkyV.
+.vyyyvvvvyyyV.
+.vvvvvvvvvvvV.
+.vvwkwkwkwkvV.
+..vkkkkkkkkV..
+..vvwkwkwkVV..
+....VVVVVV....`,
+  trophy: `
+..yyyyyyyyyy..
+yyyYyyyyyyoyyy
+y.yYyyyyyyoo.y
+y.yYyyyyyyoo.y
+yyyYyyyyyyoyyy
+..yYyyyyyyoo..
+...yYyyyyoo...
+....yYyyoo....
+.....yyoo.....
+......yo......
+.....yyoo.....
+...ttttttTT...
+..tttttttTTT..
+..TTTTTTTTTT..`,
+  target: `
+....rrrrrr....
+..rrrrrrrrrr..
+.rrwwwwwwwwrr.
+.rwwwwwwwwwwr.
+rrwwrrrrrrwwrR
+rrwwrrrrrrwwrR
+rrwwrrwwrrwwrR
+rrwwrrwwrrwwrR
+rrwwrrrrrrwwrR
+rrwwrrrrrrwwRR
+.rwwwwwwwwwwR.
+.rrwwwwwwwwRR.
+..rrrrrrRRRR..
+....RRRRRR....`,
+  pierce: `
+...rr.........
+..rprr........
+..rrrR..w.....
+...rR...wws...
+........wwws..
+wwwwwwwwwwwws.
+wssssssssswwws
+gggggggggssssg
+........sssg..
+..rr....ssg...
+.rprr...sg....
+.rrrR...g.....
+..rR..........
+..............`,
+  range: `
+....w.ww.w....
+..w........w..
+.w..........w.
+....bbbbbb....
+w..bccbbbbB..w
+...bcbbbbBB...
+w..bbbwwbBB..w
+w..bbbwwbBB..w
+...bbbbbbBB...
+w..bbbbBBBB..w
+....BBBBBB....
+.w..........w.
+..w........w..
+....w.ww.w....`,
+  speed: `
+.....gggg.....
+......gg....g.
+....wwwwww.g..
+..wwwwwwwwww..
+.wwwwwkkwwwws.
+.wwwwwkkwwwws.
+wwwwwwkkwwwwss
+wwwwwwkkwwwwss
+wwwwwwrrrrwwss
+wwwwwwrrrrwwss
+.wwwwwwwwwwss.
+.wwwwwwwwwwss.
+..wwwwwwssss..
+....ssssss....`,
+  fist: `
+..............
+..ff.ff.ff....
+.fFffFffFfff..
+.fFffFffFffFf.
+.fFffFffFffFf.
+.fFffFffFffFf.
+ffffffffffFFf.
+fffFFFFFfffff.
+ffffffffFffff.
+.fffffffffffF.
+.ffffffffffFF.
+..ffffffffFF..
+...ffffffFF...
+...ffffffFF...`,
+  eye: `
+..............
+..............
+....wwwwww....
+..wwwEEEEwww..
+.wwwEeeeeEwww.
+wwwEeekkeeEwww
+wwwEekwkkeEwws
+wwwEekkkkeEwws
+.wwEeekkeeEss.
+..wwEeeeeEss..
+....wEEEEs....
+..............
+..............
+..............`,
+  snow: `
+......cc......
+...c..cc..c...
+....c.cc.c....
+.c...cwwc...c.
+..c...ww...c..
+...cc.ww.cc...
+cccwwwwwwwwccc
+cccwwwwwwwwccc
+...cc.ww.cc...
+..c...ww...c..
+.c...cwwc...c.
+....c.cc.c....
+...c..cc..c...
+......cc......`,
+  drop: `
+......bb......
+......bb......
+.....bbbb.....
+.....bbbb.....
+....bbbbbb....
+...bcbbbbbB...
+...bcbbbbbB...
+..bccbbbbbbB..
+..bcbbbbbbbB..
+..bcbbbbbbbB..
+..bccbbbbbBB..
+..bbcbbbbBBB..
+...bbbbBBBB...
+.....BBBB.....`,
+  boom: `
+......o.......
+..o...oo...o..
+..oo.oooo.oo..
+...oooyyoooo..
+....oyyyyoo...
+oooooyYYyyoooo
+.oooyyYYYyyoo.
+..ooyYwwYyyo..
+.oooyYYYYyyoo.
+oooooyYYyyoooo
+....ooyyyoo...
+...ooooyoooo..
+..oo..oo..oo..
+..o....o...o..`,
+  psy: `
+....mmmmmm....
+..mmmmmmmmmm..
+.mmwwwwwwmmmM.
+.mwwmmmmwwmmM.
+mmwmmmmmmwwmMM
+mwwmmwwmmmwmMM
+mwmmwwwwmmwmMM
+mwmmwwmwmmwmMM
+mwwmmmwwmwwmMM
+mmwwmmmmwwmmMM
+.mmwwwwwwmmMM.
+.mmmmmmmmmMMM.
+..mmmmmmMMMM..
+....MMMMMM....`,
+  leaf: `
+..........eee.
+.......eeeeee.
+.....eelleeeE.
+....elleeeeEE.
+...elleeeEeE..
+..elleeeEeeE..
+..eleeeEeeeE..
+.eleeeEeeeEE..
+.eleeEeeeeE...
+.eeeEeeeEEE...
+.eeEeeeEEE....
+.eEEEEEE......
+.E............
+E.............`,
+  star: `
+......yy......
+......YY......
+.....yYYy.....
+.....yYyy.....
+yyyyyYYyyyyyyo
+yYYYYYyyyyyyyo
+.yYYyyyyyyyoo.
+..yyyyyyyyoo..
+...yyyyyyyo...
+...yyyyyyyo...
+..yyyyyoyyyo..
+..yyyoo.ooyo..
+.yyoo.....ooo.
+.oo.........o.`,
+  evo: `
+......YY......
+......YY......
+......YY......
+.....YwwY.....
+.....YwwY.....
+...YYwwwwYY...
+YYYwwwccwwwYYY
+yyywwwccwwwyyy
+...yywwwwyy...
+.....ywwy.....
+.....ywwy.....
+......yy......
+......yy......
+......yy......`,
+  dragon: `
+..o........o..
+..oo......oo..
+...oo....oo...
+...oooooooo...
+..oyyooooooO..
+..oyoooooooO..
+.ookkooookkOO.
+.oowkoooowkOO.
+.ooooooooooOO.
+..ooyyyyyyOO..
+..oyykyykyyO..
+...oyyyyyyO...
+...ow....wO...
+..............`,
+  info: `
+....bbbbbb....
+..bbccbbbbbb..
+.bccbbwwbbbbB.
+.bcbbbwwbbbbB.
+bbbbbbbbbbbbBB
+bbbbbwwwbbbbBB
+bbbbbbwwbbbbBB
+bbbbbbwwbbbbBB
+bbbbbbwwbbbBBB
+bbbbbbwwbbbBBB
+.bbbbwwwwbbBB.
+.bbbbbbbbbBBB.
+..bbbbbbBBBB..
+....BBBBBB....`,
+  lock: `
+....ssssss....
+...ss....gg...
+..ss......gg..
+..ss......gg..
+..ss......gg..
+.yyyyyyyyyyyy.
+yYYYYYYYYYYyyo
+yYyyykkkkyyyoo
+yYyyykkkkyyyoo
+yYyyyykkyyyyoo
+yYyyyykkyyyyoo
+yyyyyyyyyyyyoo
+.yooooooooooo.
+..............`,
+  unlock: `
+.......sssss..
+......ss...gg.
+......ss...gg.
+......ss...gg.
+......ss......
+.eeeeeeeeeeee.
+ellllllllleeeE
+eleeekkkkeeeEE
+eleeekkkkeeeEE
+eleeeekkeeeeEE
+eleeeekkeeeeEE
+eeeeeeeeeeeeEE
+.eEEEEEEEEEEE.
+..............`,
+  gear: `
+.....wwww.....
+.ww..wwww..ss.
+.wwwwwwwwwwss.
+..wwwwwwwwss..
+..wwwddddsss..
+wwwwddddddssss
+wwwwddkkddssss
+wwwwddkkddssss
+wwwwddddddssss
+..wwwddddsss..
+..wwwwwwssss..
+.wwwwwwssssss.
+.ww..wwss..ss.
+.....wsss.....`,
+  sound: `
+.....ww.......
+....www....w..
+...wwww.....w.
+wwwwwww..w..ww
+wwwwwww...w..w
+wwwwwww...ww.w
+wwwwwws...ww.w
+wwwwwws...ww.w
+wwwwwss...ww.w
+wwwwsss...w..w
+wwwssss..w..ww
+...wsss.....w.
+....sss....w..
+.....ss.......`,
+  mute: `
+.....ww.......
+....www.......
+...wwww.......
+wwwwwww.rr..rr
+wwwwwww.rrrrrr
+wwwwwww..rrrr.
+wwwwwws..rrrr.
+wwwwwws.rrrrrr
+wwwwwss.rr..rr
+wwwwsss.......
+wwwssss.......
+...wsss.......
+....sss.......
+.....ss.......`,
+  full: `
+wwwww....wwwww
+wwwww....wwwww
+ww..........ww
+ww..........ww
+ww..........ww
+..............
+..............
+..............
+..............
+ww..........ss
+ww..........ss
+ww..........ss
+wwwww....sssss
+wwwww....sssss`,
+  prev: `
+..........ww..
+........wwww..
+.......wwwww..
+.....wwwwwww..
+....wwwwwwww..
+..wwwwwwwwww..
+.wwwwwwwwwww..
+.wwwwwwwwwss..
+..wwwwwwwsss..
+....wwwwssss..
+.....wwwssss..
+.......wssss..
+........ssss..
+..........ss..`,
+  fast: `
+..............
+ww.....ww.....
+wwww...wwww...
+wwwww..wwwww..
+wwwwwwkwwwwww.
+wwwwwwkwwwwwww
+wwwwwwkwwwwwww
+wwwwwskwwwwwss
+wwwwsskwwwwss.
+wwwss..wwwss..
+wwss...wwss...
+ss.....ss.....
+..............
+..............`,
+  book: `
+..............
+.wwwww..wwwww.
+wwwwwwkkwwwwww
+wwwwwwkkwwwwww
+wddddwkkwddddw
+wwwwwwkkwwwwww
+wddddwkkwddddw
+wwwwwwkkwwwwww
+wddddwkkwddwww
+wwwwwwkkwwwwww
+wwwwwwkkwwwwww
+ssssswkkwsssss
+......ss......
+..............`,
+  help: `
+....wwwwww....
+...wwwwwwww...
+..wwww..wwww..
+..www....www..
+..www....www..
+.........www..
+.......wwww...
+......wwww....
+.....wwww.....
+.....www......
+..............
+.....www......
+.....www......
+.....sss......`,
+  potion: `
+.....ssss.....
+.....sggs.....
+.....ssss.....
+......ww......
+.....wwww.....
+....mmmmmm....
+...mqmmmmmm...
+..mqmmwwmmmM..
+..mqmmwwmmmM..
+..mmwwwwwwmM..
+..mmwwwwwwmM..
+..mmmmwwmmMM..
+..mmmmwwmMMM..
+...MMMMMMMM...`,
+  ban: `
+....rrrrrr....
+..rrrrrrrrrr..
+.rrr......rrr.
+.rr......rrrr.
+rr......rrr.rr
+rr.....rrr..rr
+rr....rrr...rr
+rr...rrr....rr
+rr..rrr.....rr
+rr.rrr......rr
+.rrrr......rr.
+.rrr......rrr.
+..RRRRRRRRRR..
+....RRRRRR....`,
+  check: `
+..............
+............ee
+...........eee
+..........eeeE
+.........eeeE.
+ee......eeeE..
+eee....eeeE...
+leee..eeeE....
+.leeeeeeE.....
+..leeeeE......
+...leeE.......
+....eE........
+..............
+..............`,
+  sell: `
+....yyyyyy....
+..yyYYYYyyyy..
+.yYYyyyyyyyoo.
+.yYyyyyOyyyyo.
+yYyyyyyOOyyyoo
+yYyOOOOOOOyyoo
+yyyOOOOOOOOyoo
+yyyOOOOOOOyyoo
+yyyyyyyOOyyyoo
+yyyyyyyOyyyooo
+.yyyyyyyyyyoo.
+.yoyyyyyyyooo.
+..oooyyooooo..
+....oooooo....`,
+  spikes: `
+......s.......
+......s.......
+.....ssg......
+.....ssg......
+..s..ssg...s..
+..s..ssg...s..
+.ssg.ssgg.ssg.
+.ssg.ssgg.ssg.
+.ssg.ssgg.ssg.
+sssgsssggsssgg
+sssgsssggsssgg
+sssgsssggsssgg
+ttttttttttttTT
+.TTTTTTTTTTTT.`,
+  support: `
+....eeeeee....
+..eelleeeeee..
+.elleewweeeeE.
+.eleeewweeeeE.
+eeeeeewweeeeEE
+eeeeeewweeeeEE
+eewwwwwwwwwwEE
+eewwwwwwwwwwEE
+eeeeeewweeeeEE
+eeeeeewweeeEEE
+.eeeeewweeeEE.
+.eeeeewweeEEE.
+..eeeeeeEEEE..
+....EEEEEE....`,
+  mystic: `
+......qq......
+.....qqvv.....
+....qqvvvv....
+...qqvvvvvv...
+..qqqvvvvvvV..
+..qqqqvvvVVV..
+..wqqvvvvVVV..
+..qqqvvvvVVV..
+...qqvvvVVV...
+...qqvvvVVV...
+....qvvvVV....
+....qvvVVV....
+.....vvVV.....
+......vV......`,
+  water: `
+..............
+...ccc.....ccc
+..cbbbc...cbbb
+cccbbbbcccbbbb
+bbbb.bbbbbb.bb
+BBB...BBBB....
+..............
+..............
+...ccc.....ccc
+..cbbbc...cbbb
+cccbbbbcccbbbb
+bbbb.bbbbbb.bb
+BBB...BBBB....
+..............`,
+  medal: `
+.bbB......rrR.
+.bbbB....rrrR.
+..bbbB..rrrR..
+...bbbBrrrR...
+....bbBrrR....
+....yyyyyy....
+...yYYyyyyo...
+..yYYyyyyyoo..
+..yYyyOOyyoo..
+..yyyOOOOyoo..
+..yyyyOOyyoo..
+..yyyyyyyooo..
+...yyyyyooo...
+....oooooo....`,
+  close: `
+.ww........ww.
+wwww......wwww
+.wwww....wwww.
+..wwww..wwww..
+...wwwwwwww...
+....wwwwww....
+.....wwww.....
+.....wwww.....
+....wwwwss....
+...wwwwssss...
+..wwss..ssss..
+.wwss....ssss.
+wwss......ssss
+.ss........ss.`,
+};
+G.poison = re(G.drop, 'bcB', 'vqV');
+G.next = flip(G.prev);
+
+// cuadrícula -> imagen con contorno; se genera una vez por icono
+const URLS = {};
+function url(name) {
+  if (URLS[name]) return URLS[name];
+  const rows = (G[name] || G.star).trim().split('\n');
+  const at = (x, y) => { const ch = rows[y]?.[x]; return ch && ch !== '.' ? ch : ''; };
+  const cv = document.createElement('canvas'); cv.width = cv.height = 16;
+  const c = cv.getContext('2d');
+  for (let y = -1; y < 15; y++) for (let x = -1; x < 15; x++) {
+    const ch = at(x, y) || (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1) ? 'k' : '');
+    if (ch) { c.fillStyle = PAL[ch]; c.fillRect(x + 1, y + 1, 1, 1); }
+  }
+  return (URLS[name] = cv.toDataURL());
+}
+export const ic = (name, cls = '') => `<img class="ic px ${cls}" src="${url(name)}" alt="" aria-hidden="true" draggable="false">`;

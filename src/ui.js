@@ -455,19 +455,22 @@ export const UI = {
     this.show('know-screen'); this.syncMeta();
     const owned = Save.data.know, pts = Save.kPoints();
     $('#kpts').textContent = pts;
-    const tree = $('#know-tree'), svg = $('#know-lines');
+    const tree = $('#know-tree'), cv = $('#know-lines');
     tree.style.width = KNOW_SIZE.w + 'px'; tree.style.height = KNOW_SIZE.h + 'px';
-    svg.setAttribute('viewBox', `0 0 ${KNOW_SIZE.w} ${KNOW_SIZE.h}`);
     tree.querySelectorAll('.knode').forEach(n => n.remove());
     const byId = Object.fromEntries(KNOWLEDGE.map(k => [k.id, k]));
     const col = k => KNOW_BRANCHES.find(b => b.id === k.b).col;
     // enlaces
-    let lines = '';
+    const PX = 3, cx = cv.getContext('2d');
+    cv.width = Math.round(KNOW_SIZE.w / PX); cv.height = Math.round(KNOW_SIZE.h / PX);
     for (const k of KNOWLEDGE) for (const r of k.req) {
-      const a = byId[r], on = owned.includes(r) && owned.includes(k.id), lit = owned.includes(r);
-      lines += `<line x1="${a.x}" y1="${a.y}" x2="${k.x}" y2="${k.y}" class="${on ? 'on' : lit ? 'lit' : ''}${k.reqAll ? ' all' : ''}" style="--c:${col(k)}"/>`;
+      const a = byId[r], lit = owned.includes(r), on = lit && owned.includes(k.id), th = k.reqAll ? 3 : 2;
+      const dx = (k.x - a.x) / PX, dy = (k.y - a.y) / PX, n = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)));
+      for (let i = 0; i <= n; i++) {
+        cx.fillStyle = on || (lit && i % 6 < 3) ? col(k) : '#43558c';
+        cx.fillRect(Math.round(a.x / PX + dx * i / n - th / 2), Math.round(a.y / PX + dy * i / n - th / 2), th, th);
+      }
     }
-    svg.innerHTML = lines;
     for (const k of KNOWLEDGE) {
       const own = owned.includes(k.id), ready = knowReady(k, owned), can = !own && ready && pts >= k.t;
       const n = el('button', 'knode' + (own ? ' own' : can ? ' can' : ready ? ' ready' : ' lock') + (this.knowSel === k.id ? ' sel' : '') + (k.b === 'root' ? ' root' : ''),
@@ -534,7 +537,7 @@ export const UI = {
     let html = `<div class="td-top" style="--c:${C.col}"><img src="${SPR.portrait(T.evo[T.evo.length - 1])}" alt="">
       <div><h3 class="ol">${T.name}</h3><span class="role">${ic(CLS_IC[TOWER_CLASS[k]])} ${C.n}</span><p>${T.desc}</p></div>
       <div class="td-xp"><small>XP de ${T.name}</small><b class="ol">${fmt(xp)}</b></div></div>`;
-    if (!open) html += `<p class="td-lock">${ic('lock')} Se desbloquea al llegar al <b>nivel de entrenador ${TOWER_UNLOCK[k]}</b> (ahora: ${d.level}).</p>`;
+    if (!open) html += `<p class="td-lock">${ic('lock')} Se desbloquea en el <b>nivel ${TOWER_UNLOCK[k]}</b> (tienes ${d.level})</p>`;
     html += `<p class="td-hint">El nivel 1 de cada ruta viene de serie. Gana XP de ${T.name} usándolo en partidas. Mantén pulsada (o pasa el ratón por) una mejora para ver qué hace.</p><div class="up-desc td-desc" id="td-desc">${ic('info')} Mantén pulsada una mejora para ver qué hace</div>`;
     T.paths.forEach((path, p) => {
       html += `<div class="td-path"><b class="pn ol-s">${path.name}</b><div class="td-nodes">`;
@@ -594,7 +597,11 @@ export const UI = {
       box.addEventListener('pointerdown', ev => { sx = ev.clientX; });
       box.addEventListener('pointerup', ev => { if (sx != null && Math.abs(ev.clientX - sx) > 60) go(ev.clientX < sx ? 1 : -1); sx = null; });
     }
+    bar.classList.add('hidden'); // primero sin barra: si todo cabe, no hace falta
     const items = [...box.children];
+    items.forEach(c => c.classList.remove('pg-off'));
+    const end = items[items.length - 1];
+    if (end && end.offsetTop + end.offsetHeight > box.clientHeight + 2) bar.classList.remove('hidden');
     const pages = [];
     let i = 0;
     while (i < items.length) {
@@ -656,7 +663,7 @@ export const UI = {
     this.renderPanel(); this.updateHud();
     if (snap) this.toastSmall(`Partida cargada · Ronda ${snap.round}`);
     else if (M.startRound) this.toastSmall(`Empiezas en la ronda ${M.startRound + 1}`);
-    if (!Save.data.seenHelp) { Save.data.seenHelp = true; Save.store(); this.modal('#help'); this.paused = true; }
+    if (!Save.data.seenHelp) { Save.data.seenHelp = true; Save.store(); this.modal('#help'); this.pager($('#help .help'), 'help'); this.paused = true; }
   },
   continueGame() {
     const sv = Save.getGame(); if (!sv) return;

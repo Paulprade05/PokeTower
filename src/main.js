@@ -1,9 +1,6 @@
 import './styles/style.css';
 import './styles/theme.css';
 import { UI } from './ui.js';
-import { startPixel } from './pixel.js';
-
-startPixel();
 
 UI.init();
 
