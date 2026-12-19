@@ -369,3 +369,36 @@ img.ic.px { width: 1em !important; height: 1em !important; border: 0 !important;
 .compact .tinfo-box > .chunky { position: absolute; right: 22px; top: 19px; width: auto; min-height: 44px; margin: 0; padding: 4px 16px 8px; font-size: 19px; } .compact .dx-txt { padding-right: 120px; }
 .compact #tower-detail .pl { gap: 3px; padding: 4px; } .compact #tower-detail .pl-d { font-size: 14.5px; line-height: 1; } .compact #tower-detail .pl-h b { font-size: 17px; } .compact #tower-detail .pl-r .uico { width: 38px; height: 38px; } .compact #tower-detail .pl-r { gap: 7px; padding-right: 6px; } .compact #tower-detail .pl-c { min-width: 74px; font-size: 16px; } .compact .pl-tabs { margin-top: 5px; } .compact #tower-detail .pl-n { width: 24px; font-size: 19px; }
 .compact #tinfo-body .pl-d { font-size: 17px; } .compact #tinfo-body .pl-h b { font-size: 19px; }
+
+/* ===== v6.0: usabilidad en móvil — letra legible y zonas de toque amplias ===== */
+/* el área que responde al dedo sobresale del dibujo del botón */
+.compact :is(.round-btn, .ibtn, .tab, .stab, .pg-b, .auto, .tog, #place-x, .pl-tab, .ph-pic, .link-btn, .kinfo .x) { overflow: visible; } .compact :is(.ibtn, .tab, .stab, .pg-b, .auto, .tog, .pl-tab, .ph-pic, .link-btn, .targ button) { position: relative; }
+.compact :is(.round-btn, .ibtn, .tab, .stab, .pg-b, .auto, .tog, #place-x, .pl-tab, .ph-pic, .link-btn, .kinfo .x, .targ button)::before { content: ''; position: absolute; inset: -6px -3px; }
+.compact .stab::before { inset: -5px -1px; } .compact .go::before { inset: -8px; }
+.sell.ask { background-color: #ffcf33; background-image: none; animation: kxp .5s steps(2) infinite; }
+/* menús */
+.compact .pinfo b { font-size: 16px; } .compact #pxp-t { font-size: 15px; }
+.compact .lvl, .compact .pill { font-size: 15px; } .compact .tab { font-size: 16px; padding: 13px 13px; }
+.compact .dtab { min-height: 66px; } .compact .dtab b { font-size: 22px; } .compact .dtab small { font-size: 16px; }
+.compact .mode { width: 128px; } .compact .mode b { font-size: 17px; } .compact .mode small { font-size: 16px; } .compact .mode-desc b { font-size: 18px; } .compact .mode-desc p { font-size: 17px; }
+.compact .hero-pick em, .compact .hero-pick small { font-size: 15px; } .compact .hero-pick b { font-size: 18px; } .compact .diff-foot .chunky, .compact .hero-pick { min-height: 58px; } .compact .diff-btns .chunky.small { font-size: 18px; }
+.compact .hcard small { font-size: 15px; } .compact .hd-info p { font-size: 15.5px; } .compact .hd-evo small, .compact .hd-stats span, .compact .hd-stats small { font-size: 14.5px; } .compact .hl { font-size: 15px; }
+.compact .tcard b { font-size: 15.5px; } .compact .tcard small { font-size: 14.5px; } .compact .td-top p { font-size: 15px; } .compact .td-xp small { font-size: 14px; }
+.compact .knode b { font-size: 16.5px; } .compact .knode em { font-size: 15.5px; } .compact .reset-k, .compact #ki-buy { min-height: 54px; font-size: 17px; }
+.compact .set { font-size: 17px; } .compact .set .tog, .compact .seg button { font-size: 17px; min-height: 54px; min-width: 52px; } .compact .link-btn { font-size: 15px; min-height: 46px; }
+.compact .dex-row p { font-size: 15px; } .compact .dex-row small, .compact .dex-row .team { font-size: 14px; }
+.compact .box > .chunky { min-height: 56px; } .compact .tinfo-box > .chunky { min-height: 54px; }
+/* partida */
+.compact #mode-tag, .compact .round-plate small { font-size: 15px; } .compact .card .cn { font-size: 15.5px; } .compact #place-x { font-size: 17px; min-height: 54px; } .compact #place-x i { width: 38px; height: 38px; font-size: 20px; }
+.compact .auto { font-size: 17px; padding: 14px 13px; } .compact .auto input { width: 22px; height: 22px; } .compact .pw b { font-size: 13.5px; } .compact .abil span { font-size: 13px; }
+.compact .toast b { font-size: 17px; } .compact .toast p { font-size: 15px; }
+/* panel del Pokémon */
+.compact .pchip { font-size: 14px; } .compact .ph-txt small { font-size: 15px; } .compact .targ span { font-size: 17px; } .compact .targ button { height: 46px; width: 50px; } .compact .mxp-bar b { font-size: 15px; }
+.compact .up2 .ut b { font-size: 14px; } .compact .up2 .ut small, .compact .stats small { font-size: 14px; } .compact .up2 .cost { font-size: 16.5px; } .compact .up2.uxp .cost.lk small { font-size: 14px; } .compact .stats span { font-size: 15px; }
+.compact .up-desc { font-size: 17px; } .compact .hero-box p { font-size: 15.5px; } .compact .hero-box ul { font-size: 14.5px; }
+/* ficha */
+.compact .dx-txt p { font-size: 15.5px; } .compact .dx-evos small, .compact .dx-evos em, .compact .dx-stats small, .compact .dx-stats b { font-size: 14.5px; }
+.compact .kwhy { font-size: 14.5px; } .compact .kinfo .kb { font-size: 15px; } .compact .stab { height: 54px; } .compact .hd-info .chunky { min-height: 50px; } .compact #tower-detail .pl-d { font-size: 15.3px; } .compact .pl-e { font-size: 14.5px; } .compact .pl-tab { min-height: 48px; } .compact .hl b, .compact .ico.coin { font-size: 15px; } .compact .card em { font-size: 14px; }
+@media (max-height: 345px) { .compact .targ button { height: 40px; } .compact .targ { margin-top: 3px; margin-bottom: 0; } .compact .mxp { margin-top: 2px; } .compact .stats small { font-size: 12.5px; } .compact .stats span { font-size: 14px; } .compact .sell { padding: 6px 10px 10px; } .compact .stats { margin-bottom: 2px; } }
+.compact .ph .pchip + .pchip { display: none; }
+@media (max-height: 345px) { .compact .hd-evo small { font-size: 12.5px; } .compact #tower-detail .pl-d { font-size: 14.5px; } }

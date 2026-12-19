@@ -121,6 +121,7 @@ export const UI = {
     if (window.ResizeObserver) new ResizeObserver(() => this.fit()).observe(probe, { box: 'border-box' });
     this.bindMenu();
     this.bindInput();
+    this.bindBack();
     this.showMenu();
     $('#loading').classList.add('gone');
     setTimeout(() => $('#loading').remove(), 500);
@@ -144,7 +145,8 @@ export const UI = {
     // las zonas seguras sólo apartan los controles (variables --il/--ir/--it/--ib en unidades del escenario)
     const aw = innerWidth, ah = innerHeight;
     // móvil: interfaz compacta con altura lógica fija (letra legible) y mapa escalado aparte
-    const compact = matchMedia('(pointer: coarse)').matches && Math.min(aw, ah) < 600;
+    this.touch = matchMedia('(pointer: coarse)').matches;
+    const compact = this.touch && Math.min(aw, ah) < 600;
     let l = inset('--sal'), r = inset('--sar'), t = inset('--sat'), b = inset('--sab');
     if (compact && aw > ah) {
       // con la muesca a un lado no hay nada arriba (y al girar llega un valor viejo del modo vertical)
@@ -815,8 +817,8 @@ export const UI = {
   },
   startPlace(key) {
     const g = this.game; if (!g || g.over || !g.allowed(key)) return;
-    if (key === 'hero' && g.towers.some(t => t.hero)) { Sfx.play('deny'); return; }
-    if (g.money < g.costOf(key)) { Sfx.play('deny'); return; }
+    if (key === 'hero' && g.towers.some(t => t.hero)) { Sfx.play('deny'); this.toastSmall('Tu héroe ya está en el campo'); return; }
+    if (g.money < g.costOf(key)) { this.tooPoor(g.costOf(key)); return; }
     if (this.placing === key) { this.placing = null; this.updateShop(); return; }
     this.placing = key; this.selected = null; this.renderPanel();
     const tab = key === 'hero' ? 'hero' : TOWER_CLASS[key];
@@ -825,9 +827,19 @@ export const UI = {
     SPR.preload([(key === 'hero' ? g.heroDef() : TOWERS[key]).evo[0]]);
     this.updateShop();
   },
+  tooPoor(cost) { Sfx.play('deny'); this.toastSmall(`Te faltan ₽${fmt(Math.ceil(cost - this.game.money))}`); },
+  // el dedo es impreciso: si el sitio no vale se usa el hueco válido más cercano
+  snapSpot(x, y) {
+    const g = this.game, k = this.placing;
+    for (let r = 0; r <= 24; r += 4) for (let i = 0; i < (r ? 16 : 1); i++) {
+      const a = i * Math.PI / 8, px = x + Math.cos(a) * r, py = y + Math.sin(a) * r;
+      if (g.canPlace(px, py, null, k)) return [px, py];
+    }
+    return [x, y];
+  },
   tryPlace(x, y) {
     const g = this.game;
-    if (!g.canPlace(x, y, null, this.placing)) { Sfx.play('deny'); if (g.isWaterKey(this.placing)) this.toastSmall('Este Pokémon sólo se coloca en el agua'); return; }
+    if (!g.canPlace(x, y, null, this.placing)) { Sfx.play('deny'); this.toastSmall(g.isWaterKey(this.placing) ? 'Este Pokémon sólo se coloca en el agua' : 'Ahí no cabe: busca un hueco libre'); return; }
     const t = g.buy(this.placing, x, y);
     if (!t) { Sfx.play('deny'); return; }
     this.placing = null;
@@ -835,12 +847,17 @@ export const UI = {
     SPR.preload(g.def(t).evo);
     this.updateShop();
   },
-  select(t) { this.selected = t; this.panelSig = ''; this.renderPanel(); },
-  pickTower(sx, sy) {
+  select(t) {
+    this.selected = t; this.panelSig = ''; this.renderPanel();
+    if (t && !t.hero && this.touch && !Save.data.seenHold) { Save.data.seenHold = true; Save.store(); this.toastSmall('Mantén pulsada una mejora para ver qué hace'); }
+  },
+  pickTower(sx, sy, touch) {
+    // con el dedo, al menos 22 px reales de radio
     let best = null, bd = Infinity;
+    const R = touch ? Math.max(26, 22 / (this.scale * this.view.z)) : 26;
     for (const t of this.game.towers) {
       const d = Math.hypot(sx - t.x, (sy - (t.y - 14)) * 0.8);
-      if (d < 26 && d < bd) { bd = d; best = t; }
+      if (d < R && d < bd) { bd = d; best = t; }
     }
     return best;
   },
@@ -851,7 +868,7 @@ export const UI = {
     const D = g.def(t);
     p.classList.toggle('right', t.x < 360);
     const states = t.hero ? [] : [0, 1, 2].map(i => g.upgradeState(t, i));
-    const sig = [t.id, t.tiers, t.target, t.level, states.map(s => s.ok + s.why + s.cost).join(), t.hero ? 0 : Save.data.txp[t.key], g.sellValue(t), p.classList.contains('right')].join('|');
+    const sig = [t.id, t.tiers, t.target, t.level, states.map(s => s.ok + s.why + s.cost).join(), t.hero ? 0 : Save.data.txp[t.key], g.sellValue(t), this.sellAsk === t.id, p.classList.contains('right')].join('|');
     if (sig === this.panelSig && p.classList.contains('open')) { this.panelLive(); return; }
     if (this.panelFor !== t.id) { this.panelFor = t.id; this.upDesc = null; }
     this.panelSig = sig;
@@ -886,7 +903,7 @@ export const UI = {
           const u = path.up[tier], evoTo = this.stageAfter(t, i);
           const evo = evoTo !== stg ? `<img class="evo-pic" src="${SPR.portrait(D.evo[evoTo])}" alt="" title="Evoluciona">` : '';
           const head = `<span class="uico upk">${upgradeIcon(t.key, i, tier)}</span><span class="ut"><small>Nv ${tier + 1}</small><b>${u[0]}</b></span>`;
-          if (s.why === 'lock') btn = `<div class="up2 locked" data-hold="${i},${tier}">${head}<span class="cost lk">${ic('lock')}</span></div>`;
+          if (s.why === 'lock') btn = `<div class="up2 locked" data-act="lock" data-p="${i}" data-hold="${i},${tier}">${head}<span class="cost lk">${ic('lock')}</span></div>`;
           else if (s.why === 'xp') {
             const can = (Save.data.txp[t.key] || 0) >= upgradeXp(t.key, tier);
             btn = `<button class="up2 uxp${can ? ' can' : ''}" data-act="unlock" data-p="${i}" data-hold="${i},${tier}">${evo}${head}<span class="cost lk">${ic(can ? 'unlock' : 'lock')}<small>${fmt(upgradeXp(t.key, tier))} XP</small></span></button>`;
@@ -898,7 +915,7 @@ export const UI = {
       html += `<div class="up-desc${this.upDesc ? '' : ' empty'}" id="up-desc">${this.upDesc || `${ic('info')} Mantén pulsada una mejora para ver qué hace`}</div></div>`;
     }
     html += `<div class="stats" id="tstats"></div>`;
-    html += g.mode.noSell ? `<div class="sell nosell"><span class="ol-s">No se puede vender en este modo</span></div>` : `<button class="sell" data-act="sell"><span class="ol">${ic('sell')} VENDER</span><b class="ol">₽${fmt(g.sellValue(t))}</b></button>`;
+    html += g.mode.noSell ? `<div class="sell nosell"><span class="ol-s">No se puede vender en este modo</span></div>` : `<button class="sell${this.sellAsk === t.id ? ' ask' : ''}" data-act="sell"><span class="ol">${ic('sell')} ${this.sellAsk === t.id ? '¿SEGURO?' : 'VENDER'}</span><b class="ol">₽${fmt(g.sellValue(t))}</b></button>`;
     p.innerHTML = html;
     p.classList.add('open');
     this.panelLive();
@@ -988,7 +1005,12 @@ export const UI = {
       Sfx.play('click');
     }
     if (act === 'unlock') this.unlockTier(t, +data.p);
-    if (act === 'up') { if (!t.hero && g.upgradeState(t, +data.p).why === 'xp') this.unlockTier(t, +data.p); else if (!g.upgrade(t, +data.p)) Sfx.play('deny'); else SPR.preload([g.dex(t)]); }
+    if (act === 'up') { if (!t.hero && g.upgradeState(t, +data.p).why === 'xp') this.unlockTier(t, +data.p); else if (!g.upgrade(t, +data.p)) { const s = g.upgradeState(t, +data.p); if (s.why === 'money') this.tooPoor(s.cost); else Sfx.play('deny'); } else SPR.preload([g.dex(t)]); }
+    if (act === 'lock') { Sfx.play('deny'); this.toastSmall(t.tiers[+data.p] ? 'Sólo una ruta puede pasar del nivel 2' : 'Sólo puedes mejorar 2 de las 3 rutas'); return; }
+    if (act === 'sell' && this.touch && !g.mode.noSell && this.sellAsk !== t.id) { // táctil: se confirma con un segundo toque
+      this.sellAsk = t.id; clearTimeout(this.sellT); this.sellT = setTimeout(() => { this.sellAsk = null; }, 2500);
+      Sfx.play('click'); this.renderPanel(); return;
+    }
     if (act === 'sell') { if (g.sell(t) === false) { Sfx.play('deny'); return; } this.selected = null; }
     this.panelSig = ''; this.renderPanel(); this.updateShop(); this.persist();
   },
@@ -1145,6 +1167,8 @@ export const UI = {
         if (Math.hypot(ev.clientX - d.x, ev.clientY - d.y) > 12) { clearTimeout(this.lpT); $('#tip').classList.remove('show'); d.moved = true; }
         // el Pokémon se dibuja por encima del dedo para poder ver dónde cae
         if (d.moved && Save.data.settings.touchOffset) { m.y -= TOUCH_OFF; m.inside = m.inside && m.y >= 0; this.touchOff = TOUCH_OFF; }
+        if (m.inside) d.out = true;
+        if (m.inside && this.placing) [m.x, m.y] = this.snapSpot(m.x, m.y);
       }
       this.mouse = m.inside ? m : null;
       // PC: alcance al pasar el ratón por encima
@@ -1156,18 +1180,26 @@ export const UI = {
     cv.addEventListener('pointerdown', ev => {
       if (!this.game || this.paused) return;
       $('#pow-tray').classList.remove('open');
-      const m = this.local(ev); this.mouse = m;
-      if (this.placing) return;
-      this.select(this.pickTower(m.sx, m.sy));
+      const m = this.local(ev), finger = ev.pointerType !== 'mouse'; this.mouse = m;
+      if (this.placing) {
+        // con el dedo también se puede apoyar en el mapa y arrastrar hasta el sitio exacto
+        if (finger) { this.drag = { touch: true, map: true, key: this.placing, x: ev.clientX, y: ev.clientY }; [m.x, m.y] = this.snapSpot(m.x, m.y); }
+        return;
+      }
+      this.select(this.pickTower(m.sx, m.sy, finger));
     });
     document.addEventListener('pointerup', ev => {
       clearTimeout(this.lpT);
       const d = this.drag; this.drag = null; this.touchOff = 0;
       if (d && d.touch && !d.moved && $('#tip').classList.contains('show')) setTimeout(() => $('#tip').classList.remove('show'), 1800);
       if (!this.game || !this.placing || this.paused) return;
-      if (!(d && d.touch) && ev.target !== cv) return; // soltar sobre un botón no coloca
+      const finger = d && d.touch;
+      if (finger ? !d.moved && !d.map : ev.target !== cv) return; // ni un toque en la carta ni soltar sobre un botón colocan
+      // arrastrar de vuelta a la tienda cancela
+      if (finger && d.out && document.elementFromPoint(ev.clientX, ev.clientY)?.closest('#shop')) { this.placing = null; this.updateShop(); return; }
       const m = this.local(ev);
-      if (d && d.touch && d.moved && Save.data.settings.touchOffset) m.y -= TOUCH_OFF;
+      if (finger && d.moved && Save.data.settings.touchOffset) m.y -= TOUCH_OFF;
+      if (finger && m.inside) [m.x, m.y] = this.snapSpot(m.x, m.y);
       if (m.inside && m.y >= 0) this.tryPlace(m.x, m.y);
     });
     // el sistema corta el gesto (aviso, gesto de inicio…): se cancela el arrastre
@@ -1194,6 +1226,7 @@ export const UI = {
     $('#end-free').onclick = () => { const g = this.game; g.freeplay = true; g.over = this.paused = false; g.diff = Object.assign({}, g.diff, { rounds: 999 }); this.closeModals(); this.persist(); };
     addEventListener('beforeunload', () => this.persist());
     document.addEventListener('visibilitychange', () => {
+      this.wakeNo = false;
       if (document.hidden && this.game) { this.persist(); if (!this.game.over && !this.paused) this.setPause(true); }
     });
     document.addEventListener('keydown', ev => {
@@ -1213,6 +1246,27 @@ export const UI = {
       if (i >= 0 && TOWER_ORDER[i]) this.startPlace(TOWER_ORDER[i]);
     });
   },
+  // botón o gesto «atrás» del móvil: cierra lo que haya abierto en vez de salir del juego
+  bindBack() {
+    if (!history.state?.pt) history.pushState({ pt: 1 }, '');
+    addEventListener('popstate', () => { if (this.goBack()) history.pushState({ pt: 1 }, ''); else history.back(); });
+  },
+  goBack() {
+    if ($('#ask').classList.contains('open')) { $('#ask-no').click(); return true; }
+    const m = $('.modal.open');
+    if (m) { if (m.id === 'end') this.showMenu(); else if (m.id === 'pausem') this.setPause(false); else m.querySelector('[data-close], [data-close-set]').click(); return true; }
+    if (this.game) { if (this.placing || this.selected) { this.placing = null; this.select(null); this.updateShop(); } else this.setPause(true); return true; }
+    if (!$('#menu').classList.contains('hidden')) return false;
+    this.showMenu(); return true;
+  },
+  // la pantalla no se apaga durante la partida
+  syncWake() {
+    const want = !!this.game && !this.paused && !this.game.over && !document.hidden;
+    if (want && !this.wake && !this.wakeNo && navigator.wakeLock) {
+      const p = this.wake = navigator.wakeLock.request('screen').then(l => { l.addEventListener('release', () => { if (this.wake === p) this.wake = null; }); return l; })
+        .catch(err => { this.wake = null; this.wakeNo = true; console.info('No se puede mantener la pantalla encendida:', err.message); });
+    } else if (!want && this.wake) { const w = this.wake; this.wake = null; w.then(l => l && l.release()); }
+  },
   setPause(v) {
     if (!this.game || this.game.over) return;
     this.paused = v;
@@ -1222,6 +1276,7 @@ export const UI = {
   frame(t) {
     requestAnimationFrame(tt => this.frame(tt));
     const dt = Math.min(0.1, (t - (this.lastT || t)) / 1000); this.lastT = t;
+    this.syncWake();
     if (!this.game) { this.drawHeroPreview(t / 1000); this.drawParty(t / 1000); return; }
     const g = this.game;
     if (!this.paused && !g.over) {
