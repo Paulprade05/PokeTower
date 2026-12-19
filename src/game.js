@@ -2,7 +2,7 @@ import { W, H, SPD_UNIT, ENEMIES, ENEMY_ORDER, TOWERS, TOWER_CAT, TOWER_CLASS, H
 // ====== Motor del juego ======
 export const PATH_W = 40, TOWER_R = 15;
 export const ADD_KEYS = new Set(['dmg', 'pierce', 'range', 'count', 'blast', 'bpierce', 'moab', 'cer', 'chain', 'income', 'frags', 'fragDmg', 'flameDmg', 'spread', 'life', 'bPierce', 'bDmg', 'bMoab', 'bPop', 'incMul', 'bDisc', 'heal', 'bRange', 'dot', 'knock', 'bounty']);
-export const MUL_KEYS = new Set(['rate', 'pspd']);
+export const MUL_KEYS = new Set(['rate', 'pspd', 'bRate']);
 
 export function buildPath(pts) {
   const segs = []; let len = 0;
@@ -308,7 +308,7 @@ export class Game {
     // ingresos de granjas como monedas durante la ronda
     for (const t of this.towers) {
       if (!t.st.income || !this.cashMul) continue;
-      const total = Math.round(t.st.income * (1 + (t.st.incMul || 0)));
+      const total = Math.round(t.st.income * (1 + (t.st.incMul || 0)) * this.cashMul);
       const n = Math.min(8, Math.max(2, Math.round(total / 40)));
       for (let i = 0; i < n; i++) this.coins.push({ at: 1 + i * 2.2, t, v: Math.round(total / n), done: false });
     }
@@ -403,14 +403,16 @@ export class Game {
     if (E.blimp) {
       if (st.slowMoab && st.slowT) { e.slowF = Math.min(e.slowT > 0 ? e.slowF : 1, st.slowMoabF || st.slowF); e.slowT = Math.max(e.slowT, Math.min(st.slowT, 30)); }
       if (st.stunMoab) e.stun = Math.max(e.stun, st.stunMoab);
-      if (st.dot && st.dotMoab) { e.dot = Math.max(e.dot, st.dot); e.dotT = 6; e.dotSrc = tw; e.dotSt = st; }
+      if (st.dot && st.dotMoab) this.burn(e, st.dot, tw);
       return;
     }
     if (st.slowT) { e.slowF = Math.min(e.slowT > 0 ? e.slowF : 1, st.slowF); e.slowT = Math.max(e.slowT, st.slowT); }
     if (st.stunT) e.stun = Math.max(e.stun, st.stunT);
     if (st.knock) e.s = Math.max(0, e.s - st.knock);
-    if (st.dot) { e.dot = Math.max(e.dot, st.dot); e.dotT = 6; e.dotSrc = tw; e.dotSt = st; }
+    if (st.dot) this.burn(e, st.dot, tw);
   }
+  // daño continuo: uno más débil no alarga ni hereda el fuerte
+  burn(e, dot, tw) { if (e.dotT > 0 && dot < e.dot) return; e.dot = dot; e.dotT = 6; e.dotSrc = tw; }
   // ---------- objetivo ----------
   canSee(tw, e) { return !e.camo || tw.st.camo; }
   progress(e) { return e.s / this.paths[e.pi].len; }
@@ -477,7 +479,7 @@ export class Game {
       const hits = this.inRange(tw.x, tw.y, st.range, tw, st.pierce);
       for (const e of hits) {
         const r = this.damage(e, st.dmg, st.dtype, tw, st);
-        if (e.dead) continue;
+        if (e.dead || r === 'imm') continue;
         const E = ENEMIES[e.t];
         if (E.noStatus) continue;
         const canFreeze = !(E.imm && E.imm.includes('cold'));
@@ -564,10 +566,10 @@ export class Game {
     const a = ab.def;
     ab.cd = a.cd;
     if (a.t === 'frenzy') { tw.frenzyT = a.d; tw.frenzyX = a.x; }
-    else if (a.t === 'cash') { this.money += a.amt; this.text(tw.x, tw.y - 30, '+₽' + a.amt, '#ffd84a'); }
+    else if (a.t === 'cash') { const v = Math.round(a.amt * this.cashMul); this.money += v; this.text(tw.x, tw.y - 30, '+₽' + v, '#ffd84a'); }
     else if (a.t === 'lives') { this.lives += a.amt; this.text(tw.x, tw.y - 30, '+' + a.amt + ' ❤', '#ff7a9a'); }
     else if (a.t === 'curse') {
-      for (const e of this.enemies) if (!e.dead && ENEMIES[e.t].blimp) { e.dot = Math.max(e.dot, a.dot); e.dotT = 6; e.dotSrc = tw; }
+      for (const e of this.enemies) if (!e.dead && ENEMIES[e.t].blimp) this.burn(e, a.dot, tw);
       this.fx.push({ type: 'flash', life: 0.6, max: 0.6, col: '#6a2a9a' });
     }
     else if (a.t === 'storm') {
@@ -649,14 +651,14 @@ export class Game {
       const ox = e.x, oy = e.y;
       e.s += sp * dt;
       const path = this.paths[e.pi];
-      if (e.s >= path.len) { this.leak(e); continue; }
+      if (e.s >= path.len) { this.leak(e); if (this.over) return; continue; }
       const q = path.at(e.s);
       e.x = q.x; e.y = q.y; if (sp > 0) e.ang = q.ang;
       e.vx = dt > 0 ? (e.x - ox) / dt : 0; e.vy = dt > 0 ? (e.y - oy) / dt : 0;
     }
     // torres
     for (const t of this.towers) {
-      for (const ab of t.abils) if (ab.cd > 0) ab.cd -= dt;
+      if (this.roundActive) for (const ab of t.abils) if (ab.cd > 0) ab.cd -= dt; // entre rondas no se recarga
       if (t.frenzyT > 0) t.frenzyT -= dt;
       t.atkT += dt;
       const kind = this.def(t).kind;

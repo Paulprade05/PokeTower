@@ -239,6 +239,7 @@ export const UI = {
     $$('#settings .tog').forEach(b => b.onclick = () => {
       const key = b.dataset.set;
       if (key === 'sound') { Save.data.mute = !Save.data.mute; this.syncMute(); } else st[key] = !st[key];
+      if (key === 'autoStart' && this.game && !this.game.mode.apoc) $('#auto').checked = this.game.autoStart = st.autoStart;
       Save.store(); sync(); this.applySettings(); Sfx.play('click');
     });
     this.settingsBack = $('#pausem').classList.contains('open') ? '#pausem' : null;
@@ -662,8 +663,8 @@ export const UI = {
     this.applySettings();
     this.world.setMap(map, this.quality() === 'low' ? 1.1 : 1.6);
     this.fit();
-    if (!this.game.mode.apoc) this.game.autoStart = !!Save.data.settings.autoStart;
-    this.selected = null; this.placing = null; this.paused = false; this.panelSig = ''; this.abilSig = null; this.acc = 0;
+    if (!snap && !this.game.mode.apoc) this.game.autoStart = !!Save.data.settings.autoStart;
+    this.selected = this.placing = this.hover = this.drag = this.mouse = null; this.touchOff = 0; this.paused = false; this.panelSig = ''; this.abilSig = null; this.acc = 0;
     $('#abils').innerHTML = ''; $('#toasts').innerHTML = ''; $('#banner').classList.remove('show'); $('#pow-tray').classList.remove('open');
     this.show('play');
     const M = this.game.mode;
@@ -925,8 +926,8 @@ export const UI = {
     if (root._hold) return; root._hold = true;
     let tm = null;
     root.addEventListener('pointerdown', ev => {
-      const el2 = ev.target.closest('[data-hold]'); if (!el2) return;
       this.holdFired = false; clearTimeout(tm);
+      const el2 = ev.target.closest('[data-hold]'); if (!el2) return;
       tm = setTimeout(() => { this.holdFired = true; el2.classList.add('held'); show(el2); if (navigator.vibrate) navigator.vibrate(12); }, 380);
     });
     const end = () => { clearTimeout(tm); root.querySelectorAll('.held').forEach(e => e.classList.remove('held')); };
@@ -963,7 +964,7 @@ export const UI = {
     const ps = $('#pops'); if (ps) setTxt(ps, fmt(t.pops));
     const st = t.st, kind = g.def(t).kind;
     const parts = [];
-    if (st.income) parts.push(['coin', 'Ingresos', '₽' + fmt(st.income * (1 + (st.incMul || 0))) + '/r']);
+    if (st.income) parts.push(['coin', 'Ingresos', '₽' + fmt(st.income * (1 + (st.incMul || 0)) * g.cashMul) + '/r']);
     if (kind === 'support' && !st.atk) parts.push(['support', 'Aura', Math.round(st.range)]);
     else if (kind !== 'farm') {
       if (st.dmg) parts.push(['fist', 'Daño', st.dmg]);
@@ -1069,11 +1070,9 @@ export const UI = {
       case 'save': this.persist(); break;
       case 'newEnemy': { const E = ENEMIES[d]; this.toast(`¡Nuevo enemigo: ${E.n}!`, `${E.team}. ${ENEMY_INFO[d]}`, E.dex, true); break; }
       case 'win':
-        Sfx.play('win'); Save.clearGame();
-        setTimeout(() => this.endScreen(true), 400); break;
+        Sfx.play('win'); this.finish(true); break;
       case 'lose':
-        Sfx.play('lose'); Save.clearGame();
-        setTimeout(() => this.endScreen(false), 400); break;
+        Sfx.play('lose'); this.finish(false); break;
     }
   },
   toast(title, text, dex, enemy) {
@@ -1107,17 +1106,23 @@ export const UI = {
     const lv0 = d.level;
     const ups = Save.addXp(xp);
     const newMons = TOWER_ORDER.filter(k => TOWER_UNLOCK[k] > lv0 && TOWER_UNLOCK[k] <= d.level);
+    this.startRound0 = g.round; // en modo libre sólo se pagan las rondas nuevas
     return { xp, coins, ups, firstMedal, txp, newMons };
   },
-  endScreen(win) {
+  // las recompensas se guardan al instante; la pantalla de fin sale un momento después si se sigue en la partida
+  finish(win) {
+    const g = this.game, r = this.rewards(win);
+    Save.clearGame();
+    setTimeout(() => { if (this.game === g) this.endScreen(win, r); }, 400);
+  },
+  endScreen(win, r) {
     const g = this.game;
-    const r = g.rewarded ? null : (g.rewarded = this.rewards(win));
     $('#end-title').textContent = win ? '¡VICTORIA!' : 'DERROTA';
     $('#end-text').textContent = win ? `Has defendido ${g.map.n} en ${g.diff.n}${g.modeKey !== 'standard' ? ' (' + g.mode.n + ')' : ''}.` : `Los enemigos han arrasado ${g.map.n} en la ronda ${g.round}.`;
-    $('#end-rewards').innerHTML = r ? `<div class="rw"><span class="rxp">+${fmt(r.xp)} EXP</span><span class="rco"><i class="pcoin"></i>+${fmt(r.coins)}</span></div>
+    $('#end-rewards').innerHTML = `<div class="rw"><span class="rxp">+${fmt(r.xp)} EXP</span><span class="rco"><i class="pcoin"></i>+${fmt(r.coins)}</span></div>
       ${r.firstMedal ? `<p class="rmed">${ic('medal')} ¡Medalla nueva! (Pokémonedas x2)</p>` : ''}${r.ups ? `<p class="rlv">${ic('star')} ¡Nivel de entrenador ${Save.data.level}! +${r.ups} punto${r.ups > 1 ? 's' : ''} de Conocimiento</p>` : ''}
       ${r.txp.length ? `<div class="rtxp">${r.txp.slice(0, 5).map(([k, v]) => `<span><img src="${SPR.portrait(TOWERS[k].evo[0])}" alt=""><b>+${fmt(v)}</b></span>`).join('')}<small>XP de Pokémon</small></div>` : ''}
-      ${r.newMons.length ? `<p class="rnew">${ic('unlock')} ¡Nuevo${r.newMons.length > 1 ? 's' : ''} Pokémon: ${r.newMons.map(k => TOWERS[k].name).join(', ')}!</p>` : ''}` : '';
+      ${r.newMons.length ? `<p class="rnew">${ic('unlock')} ¡Nuevo${r.newMons.length > 1 ? 's' : ''} Pokémon: ${r.newMons.map(k => TOWERS[k].name).join(', ')}!</p>` : ''}`;
     $('#end').classList.toggle('win', win);
     $('#end-free').style.display = win ? '' : 'none';
     this.modal('#end');
@@ -1160,9 +1165,16 @@ export const UI = {
       const d = this.drag; this.drag = null; this.touchOff = 0;
       if (d && d.touch && !d.moved && $('#tip').classList.contains('show')) setTimeout(() => $('#tip').classList.remove('show'), 1800);
       if (!this.game || !this.placing || this.paused) return;
+      if (!(d && d.touch) && ev.target !== cv) return; // soltar sobre un botón no coloca
       const m = this.local(ev);
       if (d && d.touch && d.moved && Save.data.settings.touchOffset) m.y -= TOUCH_OFF;
       if (m.inside && m.y >= 0) this.tryPlace(m.x, m.y);
+    });
+    // el sistema corta el gesto (aviso, gesto de inicio…): se cancela el arrastre
+    document.addEventListener('pointercancel', () => {
+      clearTimeout(this.lpT); $('#tip').classList.remove('show');
+      if (this.drag && this.drag.moved) { this.placing = null; this.updateShop(); }
+      this.drag = null; this.touchOff = 0;
     });
     cv.addEventListener('contextmenu', ev => { ev.preventDefault(); this.placing = null; this.select(null); this.updateShop(); });
     $('#panel').addEventListener('click', ev => { const b = ev.target.closest('[data-act]'); if (b) this.panelAction(b.dataset.act, b.dataset); });
@@ -1171,7 +1183,7 @@ export const UI = {
       clearTimeout(this.descT); if (this.compact) this.descT = setTimeout(() => { this.upDesc = null; $('#up-desc')?.classList.add('empty'); }, 3200); });
     $('#place-x').onclick = () => { this.placing = null; this.updateShop(); Sfx.play('click'); };
     $('#go').onclick = () => this.goPress();
-    $('#auto').onchange = ev => { if (this.game) this.game.autoStart = ev.target.checked; };
+    $('#auto').onchange = ev => { if (this.game) this.game.autoStart = ev.target.checked; ev.target.blur(); };
     $('#pause').onclick = () => this.setPause(true);
     $('#pow-btn').onclick = () => { $('#pow-tray').classList.toggle('open'); Sfx.play('click'); };
     $('#resume').onclick = () => this.setPause(false);
@@ -1179,7 +1191,7 @@ export const UI = {
     $('#quit').onclick = () => this.toMenu();
     $('#end-retry').onclick = () => { this.closeModals(); this.start(this.mapIdx, this.diffKey, this.game.modeKey); };
     $('#end-menu').onclick = () => this.showMenu();
-    $('#end-free').onclick = () => { const g = this.game; g.freeplay = true; g.over = false; g.diff = Object.assign({}, g.diff, { rounds: 999 }); this.closeModals(); this.persist(); };
+    $('#end-free').onclick = () => { const g = this.game; g.freeplay = true; g.over = this.paused = false; g.diff = Object.assign({}, g.diff, { rounds: 999 }); this.closeModals(); this.persist(); };
     addEventListener('beforeunload', () => this.persist());
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && this.game) { this.persist(); if (!this.game.over && !this.paused) this.setPause(true); }
@@ -1202,7 +1214,7 @@ export const UI = {
     });
   },
   setPause(v) {
-    if (!this.game) return;
+    if (!this.game || this.game.over) return;
     this.paused = v;
     if (v) this.modal('#pausem'); else this.closeModals();
   },
