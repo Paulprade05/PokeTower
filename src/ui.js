@@ -115,6 +115,9 @@ export const UI = {
     this.applySettings();
     this.fit(); addEventListener('resize', () => this.fit());
     if (window.visualViewport) visualViewport.addEventListener('resize', () => this.fit());
+    // al girar, iOS actualiza las zonas seguras después del evento resize: una sonda avisa cuando cambian
+    const probe = document.body.appendChild(el('div', 'sa-probe'));
+    if (window.ResizeObserver) new ResizeObserver(() => this.fit()).observe(probe, { box: 'border-box' });
     this.bindMenu();
     this.bindInput();
     this.showMenu();
@@ -136,13 +139,15 @@ export const UI = {
   fit() {
     const cs = getComputedStyle(document.documentElement);
     const inset = k => parseFloat(cs.getPropertyValue(k)) || 0;
-    const l = inset('--sal'), r = inset('--sar'), t = inset('--sat'), b = inset('--sab');
+    const l = inset('--sal'), r = inset('--sar'), b = inset('--sab');
     // el escenario cubre TODA la pantalla (también bajo el notch y la barra de inicio);
     // las zonas seguras sólo apartan los controles (variables --il/--ir/--it/--ib en unidades del escenario)
     const aw = innerWidth, ah = innerHeight;
     // móvil: interfaz compacta con altura lógica fija (letra legible) y mapa escalado aparte
     const compact = matchMedia('(pointer: coarse)').matches && Math.min(aw, ah) < 600;
-    const LH = 440, SHOP = compact ? 196 : 272;
+    // con la muesca a un lado no hay nada arriba (y al girar llega un valor viejo del modo vertical)
+    const t = compact && aw > ah && (l || r) ? 0 : inset('--sat');
+    const LH = 540, SHOP = compact ? 196 : 272;
     const s = compact ? ah / LH : Math.min((aw - l - r) / (W + SHOP), (ah - t - b) / H);
     const ls = !!Save.data.settings.leftShop;
     // la tienda se ensancha para cubrir la zona segura de su lado sin perder espacio útil
@@ -842,7 +847,7 @@ export const UI = {
     const stg = g.stage(t);
     const cls = t.hero ? null : TOWER_CLASS[t.key];
     const col = t.hero ? D.col : CLASSES[cls].col;
-    const chip = t.hero ? `<i class="pchip" style="--c:${D.col}">${ic('crown')} Héroe · ${D.role}</i>` : `<i class="pchip" style="--c:${col}">${ic(CLS_IC[cls])} ${CLASSES[cls].n}</i>${D.water ? `<i class="pchip" style="--c:#2f8fe0">${ic('water')} Agua</i>` : ''}`;
+    const chip = t.hero ? `<i class="pchip" style="--c:${D.col}">${ic('crown')} ${D.role}</i>` : `<i class="pchip" style="--c:${col}">${ic(CLS_IC[cls])} ${CLASSES[cls].n}</i>${D.water ? `<i class="pchip" style="--c:#2f8fe0">${ic('water')} Agua</i>` : ''}`;
     let html = `<div class="ph" style="--c:${col}"><div class="ph-pic"><img src="${SPR.portrait(D.evo[stg])}" alt=""></div>
       <div class="ph-txt"><b class="ol">${D.names[stg]}</b><span class="pchips">${chip}</span><small>${ic('trophy')} <i class="lb">Derrotas: </i><span id="pops">${fmt(t.pops)}</span></small></div>
       <div class="ph-btns">${t.hero ? '' : `<button class="ibtn" data-act="info" title="Pokédex: todas las mejoras">${ic('info')}</button>`}<button class="ibtn" data-act="close" title="Cerrar">${ic('close')}</button></div></div>`;

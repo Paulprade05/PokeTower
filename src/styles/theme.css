@@ -300,3 +300,18 @@ img.ic.px { width: 1em !important; height: 1em !important; border: 0 !important;
 .compact #tower-detail { position: relative; } .compact .td-top .role { margin-bottom: 1px; }
 .compact .td-lock { position: absolute; left: 166px; top: 22px; max-width: 245px; margin: 0; padding: 2px 6px !important; font-size: 11.5px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #stage:not(.compact) #help .help li { margin-bottom: 5px; }
+.sa-probe { position: fixed; left: 0; top: 0; width: 0; height: 0; visibility: hidden; pointer-events: none; box-sizing: content-box; padding: var(--sat) var(--sar) var(--sab) var(--sal); }
+/* móvil: altura lógica 540 (interfaz ~20% más pequeña) */
+.compact .logo { top: 60px; } .compact .menu-main { top: 216px; }
+.compact #maps.big { grid-auto-rows: 200px; }
+.compact .round-btn, .compact .gear, .compact .subbar .round-btn { width: 50px; height: 50px; font-size: 24px; }
+.compact .tab { padding: 10px 13px; } .compact .pg-b { width: 60px; height: 44px; font-size: 19px; }
+.compact .stab { height: 48px; font-size: 26px; } .compact .stab img { width: 38px; height: 38px; }
+.compact .ibtn { width: 38px; height: 38px; font-size: 32px; } .compact .targ button { width: 44px; height: 40px; }
+.compact .up2 { min-height: 64px; } .compact .up2 .uico { width: 40px; height: 40px; } .compact .sell { padding: 9px 10px 13px; }
+.compact .set .tog, .compact .seg button { min-height: 40px; } .compact .box > .chunky, .compact #pausem .box .chunky { min-height: 52px; }
+.compact .auto { padding: 10px 12px; } .compact .abil { width: 64px; height: 64px; }
+.compact .ibtn { width: 32px; height: 36px; font-size: 27px; } .compact .ph { gap: 4px; } .compact #hero-list { gap: 4px; }
+.compact .up2 .ut small, .compact .stats small { font-size: 12.5px; } .compact .td-xp small, .compact .dx-stats small, .compact .dx-evos small, .compact .hd-evo small { font-size: 12px; } .compact .dx-evos em { font-size: 11px; }
+.compact .dx-t b { font-size: 13px; } .compact .dx-t em { font-size: 12.5px; } .compact #tower-detail .tnode b { font-size: 13px; } .compact #tower-detail .tnode em { font-size: 13px; } .compact .dex-row small, .compact .dex-row .team { font-size: 12.5px; } .compact .dex-row p { font-size: 13.5px; } .compact .pw b { font-size: 12.5px; } .compact .hl { font-size: 13.5px; }
+.compact .pchip { white-space: nowrap; }
