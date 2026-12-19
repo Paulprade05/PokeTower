@@ -420,7 +420,7 @@ kbd { font: 600 10px/1 'Jersey 10', system-ui; background: rgba(0,0,0,.28); colo
 #rotate p { margin: 0; font-weight: 500; }
 .rot-phone { width: 54px; height: 92px; border: 5px solid #fff; border-radius: 12px; margin-bottom: 14px; animation: rotph 2s ease-in-out infinite; }
 @keyframes rotph { 0%, 20% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
-@media (orientation: portrait) and (pointer: coarse) {
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 599px) {
   #rotate { display: flex; }
 }
 @media (pointer: coarse) {
@@ -644,7 +644,7 @@ kbd { font: 600 10px/1 'Jersey 10', system-ui; background: rgba(0,0,0,.28); colo
 /* ===== v5: modo compacto (móvil en horizontal) — altura lógica 440, sin scroll ===== */
 .compact .round-btn { width: 44px; height: 44px; font-size: 20px; }
 /* HUD */
-.compact #hud { padding: calc(6px + var(--it, 0px)) calc(8px + var(--fr, 0px)) 6px calc(8px + var(--fl, 0px)); }
+.compact #hud { padding: calc(6px + var(--ct, 0px)) calc(8px + var(--cr, 0px)) 6px calc(8px + var(--cl, 0px)); }
 .compact .hud-left { gap: 4px; }
 .compact .chip { font-size: 19px; min-width: 96px; padding: 1px 12px 1px 4px; gap: 6px; border-width: 2px; backdrop-filter: none; }
 .compact .ico { width: 24px; height: 24px; border-width: 2px; }
@@ -655,12 +655,12 @@ kbd { font: 600 10px/1 'Jersey 10', system-ui; background: rgba(0,0,0,.28); colo
 .compact .round-plate small { font-size: 10px; }
 .compact .gear { width: 42px; height: 42px; font-size: 20px; }
 /* ronda, poderes, habilidades */
-.compact #go-wrap { right: calc(8px + var(--fr, 0px)); bottom: calc(6px + var(--ib, 0px)); gap: 6px; }
+.compact #go-wrap { right: calc(8px + var(--cr, 0px)); bottom: calc(6px + var(--cb, 0px)); gap: 6px; }
 .compact .go { width: 70px; height: 70px; border-width: 4px; }
 .compact .go .go-ico { width: 36px; height: 36px; margin: -18px; font-size: 17px; border-width: 3px; }
 .compact .auto { font-size: 13px; padding: 5px 9px; }
 .compact .auto input { width: 18px; height: 18px; }
-.compact #pow-wrap { left: calc(8px + var(--fl, 0px)); bottom: calc(6px + var(--ib, 0px)); }
+.compact #pow-wrap { left: calc(8px + var(--cl, 0px)); bottom: calc(6px + var(--cb, 0px)); }
 .compact .pow { width: 52px; height: 52px; font-size: 22px; }
 .compact .pw { width: 62px; height: 66px; }
 .compact #abils { bottom: calc(6px + var(--ib, 0px)); gap: 6px; }
@@ -675,8 +675,8 @@ kbd { font: 600 10px/1 'Jersey 10', system-ui; background: rgba(0,0,0,.28); colo
 .compact #place-x { top: calc(58px + var(--it, 0px)); font-size: 13px; }
 /* tienda */
 .compact .dex-top { display: none; }
-.compact #shop { border-left-width: 4px; }
-.compact #shop-tabs { gap: 4px; padding: calc(6px + var(--it, 0px)) 6px 0; }
+.compact #shop { border-left-width: 4px; padding-bottom: var(--cb, 0px); }
+.compact #shop-tabs { gap: 4px; padding: calc(6px + var(--ct, 0px)) 6px 0; }
 .compact .stab { height: 40px; font-size: 22px; border-width: 2px; }
 .compact .stab img { width: 32px; height: 32px; }
 .compact #shop-list { flex: 1; margin: 5px 6px 6px !important; padding: 6px; gap: 6px; border-width: 3px; grid-auto-rows: min-content; }
@@ -696,10 +696,10 @@ kbd { font: 600 10px/1 'Jersey 10', system-ui; background: rgba(0,0,0,.28); colo
 .compact #play.left-shop #tip { left: calc(var(--shw, 196px) + 8px); right: auto; }
 /* panel de mejoras: ocupa la columna de la tienda, a toda altura */
 .compact #panel { position: fixed; top: 0; bottom: 0; right: 0; left: auto; width: var(--shw); max-height: none; overflow: visible; border-radius: 0; border-width: 0 0 0 4px; box-shadow: none;
-  padding: var(--it, 0px) var(--shr, 0px) var(--ib, 0px) 0; display: flex; flex-direction: column; transform: translateX(105%); }
+  padding: var(--ct, 0px) var(--shr, 0px) var(--cb, 0px) 0; display: flex; flex-direction: column; transform: translateX(105%); }
 .compact #panel.right { right: 0; left: auto; transform: translateX(105%); }
 .compact #panel.open { transform: none; }
-.compact #play.left-shop #panel { right: auto; left: 0; border-width: 0 4px 0 0; padding: var(--it, 0px) 0 var(--ib, 0px) var(--shl, 0px); transform: translateX(-105%); }
+.compact #play.left-shop #panel { right: auto; left: 0; border-width: 0 4px 0 0; padding: var(--ct, 0px) 0 var(--cb, 0px) var(--shl, 0px); transform: translateX(-105%); }
 .compact #play.left-shop #panel.open { transform: none; }
 .compact .ph { padding: 6px; gap: 6px; border-bottom-width: 3px; }
 .compact .ph-pic { width: 46px; height: 46px; border-width: 3px; border-radius: 10px; }

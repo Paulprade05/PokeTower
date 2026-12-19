@@ -1,7 +1,7 @@
 // ====== Datos del juego: enemigos, torres, mapas, rondas ======
 export const W = 1000, H = 640;
 // margen decorado máximo alrededor del área jugable (pantallas más anchas o altas)
-export const VIEW_MX = 240, VIEW_MY = 200;
+export const VIEW_MX = 240, VIEW_MY = 200, VIEW_MAX = 750; // margen dibujado alrededor del mapa (VIEW_MAX: pantallas muy alargadas)
 export const SPD_UNIT = 55;
 
 // Enemigos (capas). ch = hijos al ser derrotado

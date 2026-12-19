@@ -1,5 +1,5 @@
 // ====== Interfaz, entrada, menús, progreso, guardado y bucle principal ======
-import { W, H, VIEW_MX, VIEW_MY, ENEMIES, ENEMY_ORDER, ENEMY_INFO, DTYPE_NAMES, TOWERS, TOWER_ORDER, TOWER_CAT, HEROES, HERO_ORDER, HERO_XP, heroStage, DIFFS, MAPS, MAP_LEVELS,
+import { W, H, VIEW_MAX, ENEMIES, ENEMY_ORDER, ENEMY_INFO, DTYPE_NAMES, TOWERS, TOWER_ORDER, TOWER_CAT, HEROES, HERO_ORDER, HERO_XP, heroStage, DIFFS, MAPS, MAP_LEVELS,
   KNOWLEDGE, KNOW_BRANCHES, KNOW_SIZE, knowReady, MODES, POWERS, POWER_ORDER, DIFF_COINS, PLAYER_XP,
   CLASSES, CLASS_ORDER, TOWER_CLASS, TOWER_UNLOCK, upgradeXp } from './data.js';
 import { Game } from './game.js';
@@ -114,6 +114,7 @@ export const UI = {
     this.over = new Overlay($('#fx'), { project: (x, y, h = 0) => ({ x, y: y - h * 0.35, s: 1 }) });
     this.applySettings();
     this.fit(); addEventListener('resize', () => this.fit());
+    addEventListener('orientationchange', () => this.fit()); // media vuelta: la muesca cambia de lado sin cambiar el tamaño
     if (window.visualViewport) visualViewport.addEventListener('resize', () => this.fit());
     // al girar, iOS actualiza las zonas seguras después del evento resize: una sonda avisa cuando cambian
     const probe = document.body.appendChild(el('div', 'sa-probe'));
@@ -139,31 +140,44 @@ export const UI = {
   fit() {
     const cs = getComputedStyle(document.documentElement);
     const inset = k => parseFloat(cs.getPropertyValue(k)) || 0;
-    const l = inset('--sal'), r = inset('--sar'), b = inset('--sab');
     // el escenario cubre TODA la pantalla (también bajo el notch y la barra de inicio);
     // las zonas seguras sólo apartan los controles (variables --il/--ir/--it/--ib en unidades del escenario)
     const aw = innerWidth, ah = innerHeight;
     // móvil: interfaz compacta con altura lógica fija (letra legible) y mapa escalado aparte
     const compact = matchMedia('(pointer: coarse)').matches && Math.min(aw, ah) < 600;
-    // con la muesca a un lado no hay nada arriba (y al girar llega un valor viejo del modo vertical)
-    const t = compact && aw > ah && (l || r) ? 0 : inset('--sat');
-    const LH = 540, SHOP = compact ? 196 : 272;
-    const s = compact ? ah / LH : Math.min((aw - l - r) / (W + SHOP), (ah - t - b) / H);
+    let l = inset('--sal'), r = inset('--sar'), t = inset('--sat'), b = inset('--sab');
+    if (compact && aw > ah) {
+      // con la muesca a un lado no hay nada arriba (y al girar llega un valor viejo del modo vertical)
+      if (l || r) t = 0;
+      // iOS reserva lo mismo a ambos lados: el lado sin muesca sólo necesita librar las esquinas redondeadas
+      if (l && l === r) { if (window.orientation === 90) r = Math.min(r, 16); else if (window.orientation === -90 || window.orientation === 270) l = Math.min(l, 16); }
+      b = Math.min(b, 14);
+    }
+    const LH = Math.min(540, Math.max(500, ah / 0.66)), SHOP = compact ? 208 : 272;
+    // pantallas altas (tablet en vertical, ventana estrecha): la tienda y el panel van debajo del mapa
+    const SHOP_H = 340, sL = Math.min((aw - l - r) / (W + SHOP), (ah - t - b) / H), sT = Math.min((aw - l - r) / W, (ah - t - b) / (H + SHOP_H));
+    const tall = !compact && sT > sL;
+    const s = compact ? ah / LH : Math.max(sL, sT);
+    const shopH = tall ? SHOP_H + Math.min(110, Math.max(0, (ah - t - b) / s - H - SHOP_H) * 0.35) + b / s : 0;
     const ls = !!Save.data.settings.leftShop;
     // la tienda se ensancha para cubrir la zona segura de su lado sin perder espacio útil
-    const shopIn = (ls ? l : r) / s, shopW = SHOP + shopIn;
+    const shopIn = (ls ? l : r) / s, shopW = tall ? 0 : SHOP + shopIn;
     let fw, fh;
-    if (compact) { fw = aw / s - shopW; fh = LH; } else { fw = Math.min(aw / s - shopW, W + VIEW_MX * 2); fh = Math.min(ah / s, H + VIEW_MY * 2); }
+    if (compact) { fw = aw / s - shopW; fh = LH; } else { fw = Math.min(aw / s - shopW, W + VIEW_MAX * 2); fh = Math.min(ah / s - shopH, H + VIEW_MAX * 2); }
     const st = $('#stage');
-    st.classList.toggle('compact', compact); document.body.classList.toggle('compact', compact);
-    st.style.width = fw + shopW + 'px'; st.style.height = fh + 'px'; st.style.setProperty('--shw', shopW + 'px');
+    st.classList.toggle('tall', tall); st.classList.toggle('compact', compact); document.body.classList.toggle('compact', compact);
+    st.style.width = fw + shopW + 'px'; st.style.height = fh + shopH + 'px'; st.style.setProperty('--shw', shopW + 'px'); st.style.setProperty('--shh', shopH + 'px');
     st.style.transform = `scale(${s})`; st.style.setProperty('--ui-s', s);
-    const left = Math.max(0, (aw - (fw + shopW) * s) / 2), top = Math.max(0, (ah - fh * s) / 2);
+    const left = Math.max(0, (aw - (fw + shopW) * s) / 2), top = Math.max(0, (ah - (fh + shopH) * s) / 2);
     st.style.left = left + 'px'; st.style.top = top + 'px';
     const il = Math.max(0, l - left) / s, ir = Math.max(0, r - left) / s, it = Math.max(0, t - top) / s, ib = Math.max(0, b - top) / s;
-    const vars = { '--il': il, '--ir': ir, '--it': it, '--ib': ib, '--fl': ls ? 0 : il, '--fr': ls ? ir : 0, '--shl': ls ? il : 0, '--shr': ls ? 0 : ir };
+    const vars = { '--il': il, '--ir': ir, '--it': it, '--ib': ib, '--fl': ls ? 0 : il, '--fr': ls ? ir : 0, '--shl': ls ? il : 0, '--shr': ls ? 0 : ir, '--pb': ib };
+    if (tall) Object.assign(vars, { '--fl': il, '--fr': ir, '--shl': il, '--shr': ir });
+    // la muesca va centrada: los controles de las esquinas sólo se apartan de la curva de la pantalla
+    const near = (v, max) => Math.min(v, max / s), curved = compact && (l || r);
+    Object.assign(vars, { '--cl': compact ? near(vars['--fl'], 20) : vars['--fl'], '--cr': compact ? near(vars['--fr'], 20) : vars['--fr'], '--ct': curved ? 5 / s : it, '--cb': compact ? near(ib, 6) : ib });
     for (const [k, v] of Object.entries(vars)) st.style.setProperty(k, v + 'px');
-    $('#field').style.width = fw + 'px';
+    $('#field').style.width = fw + 'px'; $('#field').style.height = fh + 'px';
     // z: px lógicos por unidad de juego. En compacto el campo 1000x640 entero cabe fuera del notch
     const fl = ls ? 0 : il, fr = ls ? ir : 0;
     const z = compact ? Math.min((fw - fl - fr) / W, fh / H) : 1;
@@ -171,7 +185,7 @@ export const UI = {
     const ox = compact ? (fl + (fw - fl - fr - W * z) / 2) / z : (gw - W) / 2, oy = (gh - H) / 2;
     this.view = { fw, fh, z, gw, gh, ox, oy };
     // móvil en vertical: aviso de girar y pausa
-    if (this.game && !this.game.over && !this.paused && matchMedia('(orientation: portrait) and (pointer: coarse)').matches) this.setPause(true);
+    if (this.game && !this.game.over && !this.paused && compact && ah > aw) this.setPause(true);
     this.scale = s; this.compact = compact;
     const q = this.quality();
     const dpr = s * (devicePixelRatio || 1);
@@ -591,14 +605,16 @@ export const UI = {
   // paginador: sólo se muestra lo que cabe en la caja y se pasa de página con ◀ ▶ o deslizando (nunca scroll)
   pager(box, key) {
     this.pagers = this.pagers || {}; this.pg = this.pg || {};
-    this.pagers[key] = box;
+    this.pagers[key] = box; box._key = key; // una misma caja puede paginar listas distintas (mapas por nivel)
     let bar = box.nextElementSibling;
     if (!bar || !bar.classList.contains('pager')) {
       bar = el('div', 'pager', `<button class="pg-b" data-d="-1">${ic('prev')}</button><span class="ol-s"></span><button class="pg-b" data-d="1">${ic('next')}</button>`);
       box.after(bar);
-      const go = d => { const n = (box._pages || []).length; if (n < 2) return; this.pg[key] = Math.max(0, Math.min(n - 1, (this.pg[key] || 0) + d)); this.showPage(box, key); Sfx.play('click'); };
+      const go = d => { const key = box._key, n = (box._pages || []).length; if (n < 2) return; this.pg[key] = Math.max(0, Math.min(n - 1, (this.pg[key] || 0) + d)); this.showPage(box, key); Sfx.play('click'); };
       bar.querySelectorAll('.pg-b').forEach(b => b.onclick = () => go(+b.dataset.d));
       let sx = null;
+      // si la caja cambia de alto (p. ej. al cargar una imagen de al lado) se vuelve a repartir en páginas
+      if (window.ResizeObserver) new ResizeObserver(() => { if (box.offsetParent && box.clientHeight !== box._h) this.pager(box, box._key); }).observe(box);
       box.addEventListener('pointerdown', ev => { sx = ev.clientX; });
       box.addEventListener('pointerup', ev => { if (sx != null && Math.abs(ev.clientX - sx) > 60) go(ev.clientX < sx ? 1 : -1); sx = null; });
     }
@@ -606,12 +622,12 @@ export const UI = {
     const items = [...box.children];
     items.forEach(c => c.classList.remove('pg-off'));
     const end = items[items.length - 1];
-    if (end && end.offsetTop + end.offsetHeight > box.clientHeight + 2) bar.classList.remove('hidden');
+    if (end && end.offsetTop + end.offsetHeight > box.clientHeight + 1) bar.classList.remove('hidden');
     const pages = [];
     let i = 0;
     while (i < items.length) {
       items.forEach((c, j) => c.classList.toggle('pg-off', j < i));
-      const lim = box.clientHeight + 2, lw = box.clientWidth + 2;
+      const lim = box.clientHeight + 1, lw = box.clientWidth + 2;
       let n = 0;
       for (let j = i; j < items.length; j++) { const c = items[j]; if (c.offsetTop + c.offsetHeight <= lim && c.offsetLeft + c.offsetWidth <= lw) n++; else break; }
       n = Math.max(1, n);
@@ -628,10 +644,11 @@ export const UI = {
     const bar = box.nextElementSibling;
     bar.classList.toggle('hidden', pages.length < 2);
     bar.querySelector('span').textContent = (this.pg[key] + 1) + ' / ' + pages.length;
+    box._h = box.clientHeight;
   },
   // al cambiar el tamaño de pantalla se recalculan las páginas visibles
   repage() {
-    for (const [k, b] of Object.entries(this.pagers || {})) if (b.isConnected && b.offsetParent) this.pager(b, k);
+    for (const [k, b] of Object.entries(this.pagers || {})) if (b.isConnected && b.offsetParent && b._key === k) this.pager(b, k);
   },
   closeModals() { $$('.modal.open').forEach(m => m.classList.remove('open')); },
   // ---------------- PARTIDA ----------------
@@ -734,7 +751,7 @@ export const UI = {
       if (key !== 'hero') c.style.setProperty('--cc', CLASSES[TOWER_CLASS[key]].col);
       c.dataset.key = key;
       if (key === 'hero') c.style.setProperty('--hc', D.col);
-      c.innerHTML = `<div class="pic"><img src="${SPR.portrait(D.evo[0])}" alt="" draggable="false"></div><span class="cn">${D.name}</span><span class="cc ol" data-cost></span><kbd>${hk}</kbd>${key === 'hero' ? '<em>HÉROE</em>' : water ? '<em>AGUA</em>' : ''}${allowed ? '' : locked ? `<i class="ban lockv">${ic('lock')}<small>Nv ${TOWER_UNLOCK[key]}</small></i>` : `<i class="ban">${ic('ban')}</i>`}`;
+      c.innerHTML = `<div class="pic"><img src="${SPR.portrait(D.evo[0])}" alt="" draggable="false"></div><span class="cn">${D.name}</span>${key === 'hero' ? `<small class="hdesc">${D.desc}</small>` : ''}<span class="cc ol" data-cost></span><kbd>${hk}</kbd>${key === 'hero' ? '<em>HÉROE</em>' : water ? '<em>AGUA</em>' : ''}${allowed ? '' : locked ? `<i class="ban lockv">${ic('lock')}<small>Nv ${TOWER_UNLOCK[key]}</small></i>` : `<i class="ban">${ic('ban')}</i>`}`;
       c.addEventListener('pointerdown', ev => {
         ev.preventDefault();
         if (!allowed) { Sfx.play('deny'); this.toastSmall(locked ? `Se desbloquea en el nivel de entrenador ${TOWER_UNLOCK[key]}` : 'No disponible en este modo'); return; }
@@ -848,9 +865,9 @@ export const UI = {
     const cls = t.hero ? null : TOWER_CLASS[t.key];
     const col = t.hero ? D.col : CLASSES[cls].col;
     const chip = t.hero ? `<i class="pchip" style="--c:${D.col}">${ic('crown')} ${D.role}</i>` : `<i class="pchip" style="--c:${col}">${ic(CLS_IC[cls])} ${CLASSES[cls].n}</i>${D.water ? `<i class="pchip" style="--c:#2f8fe0">${ic('water')} Agua</i>` : ''}`;
-    let html = `<div class="ph" style="--c:${col}"><div class="ph-pic"><img src="${SPR.portrait(D.evo[stg])}" alt=""></div>
+    let html = `<div class="ph" style="--c:${col}">${t.hero ? '<div class="ph-pic">' : '<button class="ph-pic" data-act="info" title="Pokédex: todas las mejoras">'}<img src="${SPR.portrait(D.evo[stg])}" alt="">${t.hero ? '</div>' : `<i class="ph-i">${ic('info')}</i></button>`}
       <div class="ph-txt"><b class="ol">${D.names[stg]}</b><span class="pchips">${chip}</span><small>${ic('trophy')} <i class="lb">Derrotas: </i><span id="pops">${fmt(t.pops)}</span></small></div>
-      <div class="ph-btns">${t.hero ? '' : `<button class="ibtn" data-act="info" title="Pokédex: todas las mejoras">${ic('info')}</button>`}<button class="ibtn" data-act="close" title="Cerrar">${ic('close')}</button></div></div>`;
+      <div class="ph-btns"><button class="ibtn" data-act="close" title="Cerrar">${ic('close')}</button></div></div>`;
     if (!(D.kind === 'farm' || (D.kind === 'support' && !t.st.atk))) {
       html += `<div class="targ"><button data-act="tprev">${ic('prev')}</button><span class="ol-s">${ic('target')} ${TARGETS.find(x => x[0] === t.target)[1]}</span><button data-act="tnext">${ic('next')}</button></div>`;
     }
@@ -864,6 +881,7 @@ export const UI = {
     } else {
       const xp = Save.data.txp[t.key] || 0, need = this.xpNeed(t), open = need < Infinity;
       html += `<div class="mxp${xp >= need ? ' can' : ''}">${ic('star')}<span class="mxp-bar"><i style="width:${open ? Math.min(100, xp / need * 100) : 100}%"></i><b class="ol-s">${open ? `${fmt(xp)} / ${fmt(need)} XP` : `${fmt(xp)} XP`}</b></span></div>`;
+      html += '<div class="ups">';
       D.paths.forEach((path, i) => {
         const s = states[i], tier = t.tiers[i];
         const pips = [0, 1, 2, 3, 4].map(j => `<i class="${j < tier ? 'on' : ''}${j === 4 ? ' t5' : ''}"></i>`).join('');
@@ -873,7 +891,7 @@ export const UI = {
         else {
           const u = path.up[tier], evoTo = this.stageAfter(t, i);
           const evo = evoTo !== stg ? `<img class="evo-pic" src="${SPR.portrait(D.evo[evoTo])}" alt="" title="Evoluciona">` : '';
-          const head = `<span class="uico upk">${upgradeIcon(t.key, i, tier)}</span><span class="ut"><small>Nv ${tier + 1} · ${path.name}</small><b>${u[0]}</b></span>`;
+          const head = `<span class="uico upk">${upgradeIcon(t.key, i, tier)}</span><span class="ut"><small>Nv ${tier + 1}</small><b>${u[0]}</b></span>`;
           if (s.why === 'lock') btn = `<div class="up2 locked" data-hold="${i},${tier}">${head}<span class="cost lk">${ic('lock')}</span></div>`;
           else if (s.why === 'xp') {
             const can = (Save.data.txp[t.key] || 0) >= upgradeXp(t.key, tier);
@@ -883,7 +901,7 @@ export const UI = {
         }
         html += `<div class="upath" style="--pc:${PATH_COL[i]}"><div class="up-own" ${own ? `data-hold="${i},${tier - 1}"` : ''}><span class="uico${own ? ' upk' : ''}">${own ? upgradeIcon(t.key, i, tier - 1) : `<em>${i + 1}</em>`}</span><span class="pips">${pips}</span></div>${btn}</div>`;
       });
-      html += `<div class="up-desc${this.upDesc ? '' : ' empty'}" id="up-desc">${this.upDesc || `${ic('info')} Mantén pulsada una mejora para ver qué hace`}</div>`;
+      html += `<div class="up-desc${this.upDesc ? '' : ' empty'}" id="up-desc">${this.upDesc || `${ic('info')} Mantén pulsada una mejora para ver qué hace`}</div></div>`;
     }
     html += `<div class="stats" id="tstats"></div>`;
     html += g.mode.noSell ? `<div class="sell nosell"><span class="ol-s">No se puede vender en este modo</span></div>` : `<button class="sell" data-act="sell"><span class="ol">${ic('sell')} VENDER</span><b class="ol">₽${fmt(g.sellValue(t))}</b></button>`;

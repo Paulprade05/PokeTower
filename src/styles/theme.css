@@ -315,3 +315,58 @@ img.ic.px { width: 1em !important; height: 1em !important; border: 0 !important;
 .compact .up2 .ut small, .compact .stats small { font-size: 12.5px; } .compact .td-xp small, .compact .dx-stats small, .compact .dx-evos small, .compact .hd-evo small { font-size: 12px; } .compact .dx-evos em { font-size: 11px; }
 .compact .dx-t b { font-size: 13px; } .compact .dx-t em { font-size: 12.5px; } .compact #tower-detail .tnode b { font-size: 13px; } .compact #tower-detail .tnode em { font-size: 13px; } .compact .dex-row small, .compact .dex-row .team { font-size: 12.5px; } .compact .dex-row p { font-size: 13.5px; } .compact .pw b { font-size: 12.5px; } .compact .hl { font-size: 13.5px; }
 .compact .pchip { white-space: nowrap; }
+/* ---------- v5.7: la interfaz llena la pantalla ---------- */
+#shop-list { grid-template-rows: auto repeat(3, minmax(0, 190px)); } .compact #shop-list { grid-template-rows: repeat(3, minmax(0, 1fr)); }
+.card .pic, .compact .card .pic, #stage:not(.compact) .card .pic { flex: 1 1 0; height: auto; min-height: 0; }
+.card .pic img { max-width: 100%; max-height: 100%; min-height: 0; object-fit: contain; }
+#stage .card.hero { grid-row: 1 / -1; }
+#stage .card.hero .pic { width: 100%; height: auto; }
+.hdesc { font-size: 15px; line-height: 1.05; text-align: center; color: #fff; padding: 2px 4px 6px; text-shadow: 1px 0 0 var(--ink), -1px 0 0 var(--ink), 0 1px 0 var(--ink), 0 -1px 0 var(--ink); }
+.ph-pic { position: relative; padding: 0; overflow: visible; } .ph-pic img { display: block; }
+.ph-i { position: absolute; right: -7px; bottom: -7px; font-size: 22px; line-height: 0; }
+.compact .ibtn { width: 42px; height: 42px; font-size: 34px; } .compact .ph { gap: 7px; } .compact .ph-txt { flex: 1; } .compact .ph-txt b { font-size: 18px; white-space: nowrap; } .compact .ph-i { font-size: 19px; }
+.compact .upath { flex: 1 1 64px; max-height: 96px; } .compact .stats { flex: none; overflow: visible; }
+.hero-box { display: flex; flex-direction: column; } .hero-box ul { flex: 1; min-height: 0; display: flex; flex-flow: column wrap; overflow: hidden; } .hero-box li { width: 100%; }
+.compact .hero-pick em, .compact .hero-pick small, .compact .dx-t > small, .compact .dx-evos em, .compact .link-btn { font-size: 12.5px; } .compact .link-btn { padding: 8px 14px; margin-top: 2px; }
+.compact #maps { grid-template-rows: repeat(2, minmax(170px, 1fr)); }
+.compact #dex-list { grid-template-rows: repeat(auto-fill, minmax(92px, 1fr)); grid-auto-rows: 92px; align-content: stretch; } .compact .help li { font-size: 16px; }
+@media (pointer: coarse) { .up2 kbd { display: none; } }
+
+.compact #shop-tabs { gap: 2px; padding-left: 4px; padding-right: 4px; } .compact .stats { margin-bottom: 5px; }
+.compact #power-list { grid-template-rows: repeat(2, minmax(0, 215px)); align-content: stretch; } .compact .pcard { align-content: space-evenly; } .compact .picon { width: 62px; height: 62px; } .compact .pcard b { font-size: 23px; } .compact .pcard p { font-size: 16.5px; } .compact .pcard .chunky { min-height: 50px; font-size: 18px; }
+.compact .kinfo .x { width: 46px; height: 46px; } .compact .hl b { font-size: 13px; } .compact .link-btn { min-height: 38px; }
+.compact .lvl, .compact .pill, .compact .pchip, .compact #mode-tag, .compact .tcard small, .compact .td-xp small, .compact .dx-pn, .compact .card em, .compact .hd-evo small, .compact .hd-stats span, .compact .hd-stats small, .compact .dx-evos small, .compact .dx-stats small, .compact .dx-stats b { font-size: 12.5px; }
+
+.ups { display: contents; } #stage .card.hero .cn { flex: none; overflow: visible; line-height: 1.15; } .pg-b, .kinfo .x { touch-action: manipulation; }
+#know-map { display: flex; } #know-tree { flex: none; margin: auto; }
+#stage:not(.compact) #maps { grid-template-rows: repeat(auto-fill, minmax(185px, 1fr)); grid-auto-rows: 185px; align-content: stretch; padding-bottom: 10px; } #stage:not(.compact) #maps.big { grid-template-rows: repeat(auto-fit, minmax(220px, 1fr)); grid-auto-rows: 220px; } #stage #maps .map-card { height: auto !important; min-height: 0; }
+#stage:not(.compact) #power-list { grid-template-rows: repeat(2, minmax(0, 300px)); } #stage:not(.compact) .pcard { align-content: space-evenly; } #stage:not(.compact) .picon { width: 84px; height: 84px; } #stage:not(.compact) .pcard p { font-size: 20px; }
+#stage:not(.compact) #settings .box { width: min(820px, calc(100% - 24px)); } #stage:not(.compact) .set-list { display: grid; grid-template-columns: 1fr 1fr; }
+#stage:not(.compact) .link-btn { font-size: 16px; padding: 8px 14px; min-height: 36px; margin-top: 4px; }
+#stage:not(.compact) .tinfo-box { padding-top: 8px; padding-bottom: 8px; } #stage:not(.compact) .dx-top { padding: 4px 12px; } #stage:not(.compact) .dx-desc { margin-top: 6px; min-height: 40px; } #stage:not(.compact) .tinfo-box > .chunky { margin-top: 6px; min-height: 46px; } #stage:not(.compact) .dx-grid { gap: 5px; } #stage:not(.compact) .dx-t { padding: 3px 4px 5px; }
+#stage:not(.compact) .dx-t > small, #stage:not(.compact) .dx-evos em, #stage:not(.compact) .card kbd, #stage:not(.compact) .card em { font-size: 14px; }
+#stage:not(.compact) .stats { grid-template-columns: repeat(3, 1fr) !important; } #stage:not(.compact) .stats .ic { display: none; } #stage:not(.compact) .up-desc { flex: none; }
+#stage:not(.compact) .hcard { flex: 0 1 92px; } #stage:not(.compact) #hero-list { height: 100%; }
+#stage:not(.compact) .upath { flex: 1 1 62px; max-height: 92px; }
+/* ---------- pantallas altas: tienda y panel debajo del mapa ---------- */
+.tall #play, .tall #play.left-shop { flex-direction: column; } .tall #field { --ib: 0px; }
+#stage.tall #play #shop { width: 100%; height: var(--shh); border-width: 5px 0 0; border-top: 5px solid var(--ink); padding-bottom: var(--pb); }
+.tall .dex-top, .tall .shop-head { display: none; }
+.tall #shop-list { grid-template-columns: repeat(6, 1fr); grid-template-rows: minmax(0, 1fr); gap: 10px; } .tall .stab { height: 58px; font-size: 34px; }
+.tall .card .cn { font-size: 21px; } .tall .card .cc { font-size: 25px; } #stage.tall .card.hero { grid-column: 1 / 4; grid-row: 1; } .tall .hdesc { font-size: 18px; }
+#stage.tall #play #panel { top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: var(--shh); border-width: 5px 0 0; padding: 0 var(--ir) var(--pb) var(--il); display: grid; grid-template-columns: 400px minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr) auto; transform: translateY(105%); }
+#stage.tall #play #panel.open { transform: none; }
+.tall .ups, .tall .hero-box { grid-column: 2; grid-row: 1 / -1; display: flex; flex-direction: column; padding: 2px 4px 8px; min-height: 0; } .tall .hero-box { padding: 10px 14px; margin: 0; } .tall .hero-box p, .tall .hero-box ul { font-size: 19px; } .tall .hero-box li { width: 50%; }
+.tall .ph { grid-row: 1; } .tall .targ { grid-row: 2; } .tall .mxp { grid-row: 3; } .tall .stats { grid-row: 4; align-content: start; } .tall .sell { grid-row: 5; }
+#stage.tall .upath { grid-template-columns: 74px minmax(0, 1fr); max-height: none; } #stage.tall .up2 .ut b { font-size: 24px; } #stage.tall .up2 .cost { font-size: 25px; } #stage.tall .up2 .uico { width: 58px; height: 58px; } .tall .up2 .ut small { font-size: 16px; }
+.tall #tip, .tall #play.left-shop #tip { top: auto !important; left: auto; right: 12px; bottom: calc(var(--shh) + 12px); }
+.tall .logo { left: 0; width: 100%; top: 150px; } .tall .menu-main { left: 50%; top: 400px; } .tall #party { right: 50%; transform: translateX(50%); bottom: 200px; width: 840px; height: 600px; }
+.tall #maps.big { grid-template-columns: 1fr !important; } #stage.tall #maps:not(.big) { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(auto-fill, minmax(155px, 1fr)); grid-auto-rows: 155px; }
+.tall .towers-wrap { flex-direction: column; } .tall .tg-col { width: 100%; flex: 0 1 auto; height: 43%; } .tall #tower-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+.tall .hd-levels { align-content: stretch; grid-auto-rows: 1fr; } .tall .hl { font-size: 18px; } #stage.tall .hcard { flex: 1 1 0; max-height: 190px; }
+#stage.tall #power-list { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(3, minmax(0, 360px)); }
+.tall #dex .box, .tall #help .box { max-height: 1000px; width: calc(100% - 40px); } .tall .help li { font-size: 22px; } .tall .box { font-size: 120%; }
+.kinfo .x { width: 46px; height: 46px; font-size: 22px; top: 0; right: 0; } .tall .seg button { padding: 8px 14px; min-height: 42px; }
+.compact .up2.uxp .cost.lk small, .compact .td-lock { font-size: 12.5px; }
+.compact .upath { flex-basis: 54px; } .compact .up2 { min-height: 54px; }
+.compact .pw { width: 62px; } .compact #pow-tray { gap: 4px; }

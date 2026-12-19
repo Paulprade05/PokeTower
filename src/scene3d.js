@@ -1,13 +1,13 @@
 // ====== Mapa 3D (Three.js) en vista cenital: terreno, camino, agua, lava, puentes, decorado, luces y partículas ======
 import * as THREE from 'three';
-import { W, H, seededRand, VIEW_MX as MX, VIEW_MY as MY } from './data.js';
+import { W, H, seededRand, VIEW_MX as MX, VIEW_MY as MY, VIEW_MAX } from './data.js';
 import { buildPath, distSeg, PATH_W, mapProps } from './game.js';
 
 const HW = W / 2, HH = H / 2;
 // márgenes decorados alrededor del área jugable (pantallas más anchas/altas que 1000x640)
 
 // prolonga visualmente los caminos que entran/salen por el borde
-function extendPaths(paths, L = 420) {
+function extendPaths(paths, L = VIEW_MAX * 1.6) {
   const edge = ([x, y]) => x <= 8 || y <= 8 || x >= W - 8 || y >= H - 8;
   const out = (a, b) => { const dx = a[0] - b[0], dy = a[1] - b[1], d = Math.hypot(dx, dy) || 1; return [a[0] + dx / d * L, a[1] + dy / d * L]; };
   return paths.map(p => {
@@ -624,7 +624,11 @@ export class World3D {
     this.animStep = 1 / 30; this.lastR = -1; this.dirty = true;
     this.post = spritePass();
   }
-  resize(pr) { this.renderer.setPixelRatio(pr); this.renderer.setSize(this.cw || W, this.ch || H, false); this.dirty = true; }
+  resize(pr) {
+    const w = this.cw || W, h = this.ch || H, k = [pr, w, h].join();
+    if (k === this.sizeKey) return; // redimensionar borra el lienzo: sólo si cambia de verdad
+    this.sizeKey = k; this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h, false); this.dirty = true;
+  }
   // coordenadas de juego -> pantalla: identidad (h eleva ligeramente en pantalla para efectos)
   project(gx, gy, h = 0) { return { x: gx, y: gy - h * 0.35, s: 1 }; }
   unproject(sx, sy) { return { x: sx, y: sy }; }
@@ -641,6 +645,7 @@ export class World3D {
     this.fw = fw; this.fh = fh; this.cw = cw; this.ch = ch; this.dirty = true;
     Object.assign(this.camera, { left: -fw / 2, right: fw / 2, top: fh / 2, bottom: -fh / 2 });
     this.camera.updateProjectionMatrix();
+    if (this.built && this.built[2]) { const [mx, my] = this.margins(); if (mx > this.mx || my > this.my) this.setMap(...this.built); }
   }
   // desplaza la cámara (dx,dy en unidades de juego) cuando el campo no está centrado
   camShift(dx, dy) {
@@ -648,9 +653,14 @@ export class World3D {
     Object.assign(c, { left: -this.fw / 2 - dx, right: this.fw / 2 - dx, top: this.fh / 2 + dy, bottom: -this.fh / 2 + dy });
     c.updateProjectionMatrix(); this.dirty = true;
   }
+  // margen de escenario necesario para llenar la vista (pantallas muy anchas o altas piden más)
+  margins() {
+    const need = (view, size, min) => Math.max(min, Math.min(VIEW_MAX, Math.ceil((view - size) / 2)));
+    return [need(this.fw || 0, W, MX), need(this.fh || 0, H, MY)];
+  }
   setMap(map, texScale = 1.6, extend = true) {
-    const mx = extend ? MX : 0, my = extend ? MY : 0;
-    this.dispose();
+    const [mx, my] = extend ? this.margins() : [0, 0];
+    this.dispose(); this.built = [map, texScale, extend];
     const th = THEMES[map.theme];
     const rnd = seededRand(map.id.charCodeAt(0) * 17 + map.id.length * 7 + (map.id.charCodeAt(1) || 0));
     const S = this.scene = new THREE.Scene();
