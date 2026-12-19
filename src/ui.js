@@ -528,6 +528,7 @@ export const UI = {
     d.seenTowers = [...new Set([...d.seenTowers, ...TOWER_ORDER.filter(k => Save.towerOpen(k))])]; Save.store();
     this.towerClass = this.towerClass || 'all';
     if (!this.towerView) this.towerView = 'pidgey';
+    this.pathTab = this.pathTab || 0;
     const tabs = $('#class-tabs'); tabs.innerHTML = '';
     for (const cl of ['all', ...CLASS_ORDER]) {
       const C = CLASSES[cl];
@@ -557,24 +558,16 @@ export const UI = {
       <div><h3 class="ol">${T.name}</h3><span class="role">${ic(CLS_IC[TOWER_CLASS[k]])} ${C.n}</span><p>${T.desc}</p></div>
       <div class="td-xp"><small>XP de ${T.name}</small><b class="ol">${fmt(xp)}</b></div></div>`;
     if (!open) html += `<p class="td-lock">${ic('lock')} Se desbloquea en el <b>nivel ${TOWER_UNLOCK[k]}</b> (tienes ${d.level})</p>`;
-    html += `<p class="td-hint">El nivel 1 de cada ruta viene de serie. Gana XP de ${T.name} usándolo en partidas. Mantén pulsada (o pasa el ratón por) una mejora para ver qué hace.</p><div class="up-desc td-desc" id="td-desc">${ic('info')} Mantén pulsada una mejora para ver qué hace</div>`;
-    T.paths.forEach((path, p) => {
-      html += `<div class="td-path"><b class="pn ol-s">${path.name}</b><div class="td-nodes">`;
-      path.up.forEach((up, i) => {
-        const tier = i + 1, own = tier <= u[p], next = tier === u[p] + 1, cost = upgradeXp(k, i);
-        const can = open && next && xp >= cost;
-        html += `<button class="tnode${own ? ' own' : next ? ' next' : ''}${can ? ' can' : ''}${tier === 5 ? ' t5' : ''}" data-p="${p}" data-hold="${p},${i}">
-          <small>${tier}</small><span class="uico upk">${upgradeIcon(k, p, i)}</span><b>${up[0]}</b><em>${own ? ic('check') : (next && open ? '' : ic('lock') + ' ') + fmt(cost) + ' XP'}</em></button>`;
-      });
-      html += `</div></div>`;
-    });
+    html += this.pathView(k, this.pathTab, i => {
+      const own = i < u[this.pathTab], next = i === u[this.pathTab], cost = upgradeXp(k, i), can = open && next && xp >= cost;
+      return { cls: own ? 'own' : next && open ? 'next' + (can ? ' can' : '') : 'lock', tag: own ? ic('check') : `${can ? ic('unlock') : ic('lock')} ${fmt(cost)} XP`, buy: next && open };
+    }, u);
     $('#tower-detail').innerHTML = html;
-    this.bindHold($('#tower-detail'), el2 => { const [p, i] = el2.dataset.hold.split(',').map(Number); const d = $('#td-desc'); if (d) d.innerHTML = this.upText(this.towerView, p, i); });
-    $$('#tower-detail .tnode').forEach(b => { if (!b.classList.contains('next') || !open) b.onclick = () => { const d = $('#td-desc'); if (d) d.innerHTML = this.upText(k, +b.dataset.p, +b.dataset.hold.split(',')[1]); }; });
-    $$('#tower-detail .tnode.next').forEach(b => open && (b.onclick = () => {
-      if (!Save.buyUpgrade(k, +b.dataset.p)) { Sfx.play('deny'); this.toastMenu('Te falta XP de ' + T.name); return; }
+    this.bindTabs($('#tower-detail'), () => this.showTowers());
+    $$('#tower-detail .pl-r.next').forEach(b => b.onclick = () => {
+      if (!Save.buyUpgrade(k, this.pathTab)) { Sfx.play('deny'); this.toastMenu('Te falta XP de ' + T.name); return; }
       Sfx.play('buy'); this.showTowers();
-    }));
+    });
   },
   toastMenu(text) { const x = $('#tower-detail .td-xp'); x.title = text; x.classList.remove('nope'); void x.offsetWidth; x.classList.add('nope'); },
   // ---------------- PODERES ----------------
@@ -912,9 +905,22 @@ export const UI = {
   // descripción de una mejora (para el panel, la Pokédex y Mis Pokémon)
   upText(key, p, tier) {
     const T = TOWERS[key], u = T.paths[p].up[tier];
-    return `<span class="uico sm upk">${upgradeIcon(key, p, tier)}</span><span><b>${u[0]}</b> <small>${T.paths[p].name} · Nv ${tier + 1}</small><br>${u[2]}</span>`;
+    return `<span class="uico sm upk">${upgradeIcon(key, p, tier)}</span><span><b>${u[0]}</b> <small style="--pc:${PATH_COL[p]}">${T.paths[p].name} · Nv ${tier + 1}</small><br>${this.descHtml(u[2])}</span>`;
   },
-  // mantener pulsado (táctil) o pasar el ratón (PC) muestra la ayuda; un toque largo no compra
+  // resalta las cifras y el nombre de la habilidad dentro de una descripción
+  descHtml(s) { return s.replace(/Habilidad: ([^(.]+?)(?= \(|\.|$)/, '<b class="ab">Habilidad: $1</b>').replace(/([+-]?₽?\d[\d.]*%|[+-]₽?\d[\d.]*|\bx\d[\d.]*)/g, '<i class="num">$1</i>'); },
+  // líneas de mejoras: una pestaña por ruta y sus 5 mejoras con todo el texto a la vista
+  pathView(key, p, state, tiers) {
+    const T = TOWERS[key], n = T.evo.length, evoAt = i => n === 3 ? (i === 3 ? 2 : i === 2 ? 1 : 0) : (i === 2 ? 1 : 0);
+    const tabs = T.paths.map((path, i) => `<button class="pl-tab${i === p ? ' on' : ''}" data-path="${i}" style="--pc:${PATH_COL[i]}"><b class="ol-s">${path.name}</b><span class="pips">${path.up.map((_, j) => `<i class="${j < tiers[i] ? 'on' : ''}${j === 4 ? ' t5' : ''}"></i>`).join('')}</span></button>`).join('');
+    const rows = T.paths[p].up.map((up, i) => {
+      const s = state(i), e = evoAt(i), txt = e ? up[2].replace(/^Evoluciona( a [^.]+)?\.\s*/, '') : up[2], tag = s.buy ? 'button' : 'div';
+      return `<${tag} class="pl-r ${s.cls}${i === 4 ? ' t5' : ''}"><i class="pl-n">${i + 1}</i><span class="uico upk">${upgradeIcon(key, p, i)}</span>
+        <span class="pl-t"><span class="pl-h"><b>${up[0]}</b>${e ? `<small class="pl-e"><img src="${SPR.portrait(T.evo[e])}" alt="">Evoluciona a ${T.names[e]}</small>` : ''}</span><span class="pl-d">${this.descHtml(txt)}</span></span><em class="pl-c">${s.tag}</em></${tag}>`;
+    }).join('');
+    return `<div class="pl-tabs">${tabs}</div><div class="pl" style="--pc:${PATH_COL[p]}">${rows}</div>`;
+  },
+  bindTabs(root, draw) { root.querySelectorAll('.pl-tab').forEach(b => b.onclick = () => { this.pathTab = +b.dataset.path; Sfx.play('click'); draw(); }); },
   bindHold(root, show) {
     if (root._hold) return; root._hold = true;
     let tm = null;
@@ -929,33 +935,25 @@ export const UI = {
     root.addEventListener('contextmenu', ev => ev.preventDefault());
     root.addEventListener('click', ev => { if (this.holdFired) { ev.stopPropagation(); ev.preventDefault(); this.holdFired = false; } }, true);
   },
-  // ficha Pokédex con las 15 mejoras
-  showTowerInfo(key, tiers) {
+  // ficha Pokédex: datos y líneas de mejoras
+  showTowerInfo(key, tiers = [0, 0, 0]) {
     const T = TOWERS[key], cls = TOWER_CLASS[key], C = CLASSES[cls], lim = Save.upTiers(key), g = this.game;
-    const evoTier = (n, tier) => n === 3 ? (tier === 4 ? 2 : tier === 3 ? 1 : -1) : (tier === 3 ? 1 : -1);
     const evos = T.evo.map((d, i) => `${i ? `<i class="arr">➜</i>` : ''}<span class="evo"><img src="${SPR.portrait(d)}" alt=""><small>${T.names[i]}</small>${i ? `<em>Nv ${T.evo.length === 3 ? i + 2 : 3}</em>` : ''}</span>`).join('');
     const b = T.base;
     const stats = [['fist', 'Daño', b.dmg], ['pierce', 'Penetración', b.pierce], ['range', 'Alcance', b.range > 9000 ? '∞' : b.range], ['speed', 'Ataques/s', b.rate ? (1 / b.rate).toFixed(1) : null], [DT_IC[b.dtype] || 'star', 'Tipo', b.dtype ? DTYPE_NAMES[b.dtype] : null]]
       .filter(x => x[2] != null && x[2] !== 0).map(([i, n, v]) => `<span>${ic(i)}<small>${n}</small><b>${v}</b></span>`).join('');
-    let grid = '';
-    T.paths.forEach((path, p) => {
-      grid += `<div class="dx-row" style="--pc:${PATH_COL[p]}"><b class="dx-pn ol-s">${path.name}</b>`;
-      path.up.forEach((u, i) => {
-        const tier = i + 1, own = tiers && tier <= tiers[p], lock = tier > lim[p];
-        const et = evoTier(T.evo.length, tier);
-        const cost = g ? g.price(u[1], -999, -999) : u[1];
-        grid += `<div class="dx-t${own ? ' own' : ''}${lock ? ' lock' : ''}${tier === 5 ? ' t5' : ''}" data-hold="${p},${i}" tabindex="0">
-          <small>${tier}</small><span class="uico upk">${upgradeIcon(key, p, i)}</span><b>${u[0]}</b><em>${lock ? ic('lock') + ' ' + fmt(upgradeXp(key, i)) + ' XP' : '₽' + fmt(cost)}</em>${et > 0 ? `<img class="dx-evo" src="${SPR.portrait(T.evo[et])}" alt="" title="Evoluciona">` : ''}</div>`;
-      });
-      grid += `</div>`;
-    });
-    $('#tinfo-body').innerHTML = `<div class="dx-top" style="--c:${C.col}"><div class="dx-evos">${evos}</div>
+    this.pathTab = tiers.indexOf(Math.max(...tiers)); // abre la línea más subida
+    const draw = () => {
+      const p = this.pathTab;
+      $('#tinfo-body').innerHTML = `<div class="dx-top" style="--c:${C.col}"><div class="dx-evos">${evos}</div>
       <div class="dx-txt"><h3 class="ol">${T.name}</h3><span class="pchips"><i class="pchip" style="--c:${C.col}">${ic(CLS_IC[cls])} ${C.n}</i>${T.water ? `<i class="pchip" style="--c:#2f8fe0">${ic('water')} Agua</i>` : ''}</span><p>${T.desc}</p></div></div>
-      <div class="dx-stats">${stats}</div><div class="dx-grid">${grid}</div>
-      <div class="up-desc dx-desc" id="dx-desc">${ic('info')} Toca o mantén pulsada una mejora para ver qué hace</div>`;
-    const show = el2 => { const [p, i] = el2.dataset.hold.split(',').map(Number); $('#dx-desc').innerHTML = this.upText(key, p, i); $$('#tinfo-body .dx-t.sel').forEach(e => e.classList.remove('sel')); el2.classList.add('sel'); };
-    this.bindHold($('#tinfo-body'), show);
-    $('#tinfo-body').onclick = ev => { const el2 = ev.target.closest('.dx-t'); if (el2) show(el2); };
+      <div class="dx-stats">${stats}</div>` + this.pathView(key, p, i => {
+        const own = i < tiers[p], lock = i >= lim[p], cost = T.paths[p].up[i][1];
+        return { cls: own ? 'own' : lock ? 'lock' : 'next', tag: own ? ic('check') : lock ? `${ic('lock')} ${fmt(upgradeXp(key, i))} XP` : '₽' + fmt(g ? g.price(cost, -999, -999) : cost) };
+      }, tiers);
+      this.bindTabs($('#tinfo-body'), draw);
+    };
+    draw();
     if (g) this.paused = true;
     this.modal('#tinfo');
   },
