@@ -71,6 +71,7 @@ export class Game {
     this.queue = []; this.time = 0; this.speed = 1; this.autoStart = false;
     this.ids = 1; this.pathToggle = 0; this.over = false; this.won = false; this.freeplay = false;
     this.seen = new Set(); this.bPop = 0; this.totalPops = 0;
+    this.roundPops = {}; // derrotas de la ronda por Pokémon: reparten la XP al terminarla
     this.rbeCache = {};
     if (M.apoc) this.autoStart = true;
   }
@@ -324,7 +325,7 @@ export class Game {
     this.heroGain(40 + this.round * 14);
     this.piles = this.piles.filter(p => p.life > 45);
     for (const p of this.piles) p.life -= 45;
-    this.ev('roundEnd', { round: this.round, bonus });
+    this.ev('roundEnd', { round: this.round, bonus, xp: this.roundXp() });
     this.ev('save');
     if (this.round >= this.diff.rounds && !this.won) {
       this.won = true; this.over = !this.freeplay;
@@ -332,6 +333,14 @@ export class Game {
       return;
     }
     if (this.autoStart) this.pendingStart = 0.6;
+  }
+  // XP de la ronda para cada Pokémon en el campo: una base + su parte de las derrotas
+  roundXp() {
+    const pops = {};
+    for (const t of this.towers) if (!t.hero) pops[t.key] = (this.roundPops[t.key] || 0) + 1;
+    const tot = Object.values(pops).reduce((a, b) => a + b, 0) || 1;
+    this.roundPops = {};
+    return Object.fromEntries(Object.entries(pops).map(([k, p]) => [k, Math.round(5 + p / tot * 30)]));
   }
   spawn(q) {
     const pi = this.pathToggle++ % this.paths.length;
@@ -384,7 +393,7 @@ export class Game {
   onPop(e, tw) {
     this.totalPops++;
     let cash = popCashMul(this.round) * (1 + this.bPop + (this.k('d4') ? 0.05 : 0)) * this.cashMul;
-    if (tw) { tw.pops++; if (tw.st && tw.st.bounty) cash += tw.st.bounty * popCashMul(this.round); if (tw.hero) this.heroGain(0.4); }
+    if (tw) { tw.pops++; if (!tw.hero) this.roundPops[tw.key] = (this.roundPops[tw.key] || 0) + 1; if (tw.st && tw.st.bounty) cash += tw.st.bounty * popCashMul(this.round); if (tw.hero) this.heroGain(0.4); }
     this.money += cash;
     this.ev('pop');
   }

@@ -17,6 +17,7 @@ const fmt = n => Math.floor(n).toLocaleString('es-ES');
 const SHOP_KEYS = ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P', 'A', 'S', 'D', 'F', 'G', 'H', 'J'];
 const CLS_IC = { basic: 'sword', tactic: 'target', mystic: 'mystic', support: 'support' };
 const PATH_COL = ['#2f8fe0', '#e8762a', '#8a5ad6'];
+const POW_IC = { spikes: 'spikes', boost: 'fist', freeze: 'snow', cash: 'coin', lives: 'potion', storm: 'meteor' };
 const DT_IC = { sharp: 'sword', explosive: 'boom', cold: 'snow', magic: 'psy', energy: 'bolt', normal: 'star' };
 const TARGETS = [['first', 'Primero'], ['last', 'Último'], ['close', 'Cercano'], ['strong', 'Fuerte']];
 const CAT_COL = { Ataque: '#e3350d', Control: '#3fa9e0', 'Precisión': '#2f6fd8', 'Psíquico': '#d65ab8', Planta: '#3fae4a', 'Eléctrico': '#f2b51c', 'Élite': '#7a52d6', Apoyo: '#8a6a3a', 'Acuático': '#1f8fe0' };
@@ -109,6 +110,7 @@ export const UI = {
 
   init() {
     Save.load();
+    $$('[data-ic]').forEach(e => { e.innerHTML = ic(e.dataset.ic); });
     this.over = new Overlay($('#fx'), { project: (x, y, h = 0) => ({ x, y: y - h * 0.35, s: 1 }) });
     this.applySettings();
     this.fit(); addEventListener('resize', () => this.fit());
@@ -140,7 +142,7 @@ export const UI = {
     const aw = innerWidth, ah = innerHeight;
     // móvil: interfaz compacta con altura lógica fija (letra legible) y mapa escalado aparte
     const compact = matchMedia('(pointer: coarse)').matches && Math.min(aw, ah) < 600;
-    const LH = 440, SHOP = compact ? 196 : 240;
+    const LH = 440, SHOP = compact ? 196 : 272;
     const s = compact ? ah / LH : Math.min((aw - l - r) / (W + SHOP), (ah - t - b) / H);
     const ls = !!Save.data.settings.leftShop;
     // la tienda se ensancha para cubrir la zona segura de su lado sin perder espacio útil
@@ -310,14 +312,16 @@ export const UI = {
       const water = m.obst.some(o => o[0] === 'water' || o[0] === 'pond');
       const best = Save.data.best[m.id];
       const card = el('button', 'map-card', `<div class="thumb" data-map="${m.id}"></div>
-        <div class="map-meta"><span class="lvl" style="--c:${THEME_UI[m.theme]}">${m.lvl}</span>${m.paths.length > 1 ? `<span class="pill">${m.paths.length} caminos</span>` : ''}${water ? '<span class="pill water">💧 Agua</span>' : ''}</div>
+        <div class="map-meta"><span class="lvl" style="--c:${THEME_UI[m.theme]}">${m.lvl}</span>${m.paths.length > 1 ? `<span class="pill">${m.paths.length} caminos</span>` : ''}${water ? `<span class="pill water">${ic('water')} Agua</span>` : ''}</div>
         <div class="map-foot"><div class="map-name ol">${m.n}</div>
         <div class="medals">${DIFF_KEYS.map(d => `<i class="medal ${med[medalKey(d, 'standard')] ? 'on' : ''}" style="--c:${DIFFS[d].col}" title="${DIFFS[d].n}"></i>`).join('')}${nModes ? `<em class="ol-s">+${nModes}</em>` : ''}</div>
         ${best ? `<small class="best">Récord: ronda ${best}</small>` : ''}</div>`);
+      card.style.setProperty('--c', THEME_UI[m.theme]);
       card.onclick = () => this.pickDiff(i);
       grid.appendChild(card);
     }
     if (!list.length) grid.innerHTML = '<p class="ol-s empty">Sin mapas</p>';
+    grid.classList.toggle('big', list.length <= 4);
     this.pager(grid, 'maps' + this.level);
     if (this.three) this.loadThumbs();
   },
@@ -331,7 +335,7 @@ export const UI = {
     };
     setTimeout(next, 30);
   },
-  syncMute() { $$('.mute-btn').forEach(b => b.textContent = Save.data.mute ? '🔇' : '🔊'); },
+  syncMute() { $$('.mute-btn').forEach(b => b.innerHTML = ic(Save.data.mute ? 'mute' : 'sound')); },
   pickDiff(i) {
     this.mapIdx = i;
     if (!MODES[this.modeKey].diffs.includes(this.diffKey)) this.modeKey = 'standard';
@@ -397,7 +401,7 @@ export const UI = {
     for (const id of HERO_ORDER) {
       const Hd = HEROES[id], own = Save.data.heroes[id];
       const b = el('button', 'hcard' + (id === this.heroView ? ' on' : '') + (own ? '' : ' locked') + (id === Save.data.hero ? ' sel' : ''),
-        `<img src="${SPR.portrait(Hd.evo[0])}" alt=""><span><b class="ol-s">${Hd.name}</b><small>${Hd.role}</small></span>${own ? (id === Save.data.hero ? '<em>✔</em>' : '') : `<em class="price"><i class="pcoin"></i>${fmt(Hd.unlock)}</em>`}`);
+        `<img src="${SPR.portrait(Hd.evo[0])}" alt=""><span><b class="ol-s">${Hd.name}</b><small>${Hd.role}</small></span>${own ? (id === Save.data.hero ? `<em>${ic('check')}</em>` : '') : `<em class="price"><i class="pcoin"></i>${fmt(Hd.unlock)}</em>`}`);
       b.style.setProperty('--c', Hd.col);
       b.onclick = () => { this.heroView = id; this.showHeroes(); };
       list.appendChild(b);
@@ -430,6 +434,21 @@ export const UI = {
     const idx = Math.floor(T / 3) % forms.length;
     c.fillStyle = 'rgba(0,0,0,.2)'; c.beginPath(); c.ellipse(130, 196, 64, 14, 0, 0, 7); c.fill();
     SPR.draw(c, forms[idx], (T % 3) > 2 ? 'atk' : 'idle', 130, 196, Math.PI / 2, T, 4);
+  },
+  // menú: el héroe elegido y cuatro Pokémon del equipo sobre una tarima de píxel
+  drawParty(T) {
+    const step = Math.floor(T * 12);
+    if (step === this.partyStep || $('#menu').classList.contains('hidden')) return;
+    this.partyStep = step;
+    const cv = $('#party'), c = cv.getContext('2d');
+    c.clearRect(0, 0, cv.width, cv.height); c.imageSmoothingEnabled = false;
+    const disc = (cx, cy, rx, ry, col) => { c.fillStyle = col; for (let y = -ry; y < ry; y += 2) { const w = Math.round(rx * Math.sqrt(1 - ((y + 1) / ry) ** 2) / 2) * 2; c.fillRect(cx - w, cy + y, w * 2, 2); } };
+    disc(140, 160, 134, 36, '#1a1206'); disc(140, 158, 132, 34, '#6b4a2a'); disc(140, 150, 134, 36, '#1a1206'); disc(140, 150, 132, 34, '#4fa03a'); disc(140, 148, 128, 30, '#7ccb52'); disc(140, 146, 92, 20, '#93dc66');
+    const hero = HEROES[Save.data.hero].evo, team = TOWER_ORDER.filter(k => Save.towerOpen(k)).slice(-4);
+    const pos = [[58, 136], [222, 136], [96, 126], [184, 126]];
+    const draw = (dex, x, y, k, o) => { disc(x, y - 1, 11 * k, 4 * k, 'rgba(20,40,10,.35)'); SPR.draw(c, dex, 'idle', x, y, Math.PI / 2, T + o, k); };
+    for (const i of [2, 3, 0, 1]) if (team[i]) draw(TOWERS[team[i]].evo[0], ...pos[i], 2, i * 0.7);
+    draw(hero[0], 140, 158, 3, 0);
   },
   // ---------------- CONOCIMIENTO: mapa de nodos ----------------
   showKnow(keepScroll) {
@@ -504,7 +523,7 @@ export const UI = {
         const T = TOWERS[k], open = Save.towerOpen(k), u = Save.upTiers(k);
         const got = u.reduce((a, b) => a + b, 0);
         const c = el('button', 'tcard' + (open ? '' : ' locked') + (k === this.towerView ? ' on' : ''),
-          `<img src="${SPR.portrait(T.evo[0])}" alt=""><b class="ol-s">${T.name}</b>${open ? `<small>${fmt(d.txp[k] || 0)} XP</small><i class="tprog"><i style="width:${got / 15 * 100}%"></i></i>` : `<small>🔒 Nivel ${TOWER_UNLOCK[k]}</small>`}`);
+          `<img src="${SPR.portrait(T.evo[0])}" alt=""><b class="ol-s">${T.name}</b>${open ? `<small>${fmt(d.txp[k] || 0)} XP</small><i class="tprog"><i style="width:${got / 15 * 100}%"></i></i>` : `<small>${ic('lock')} Nivel ${TOWER_UNLOCK[k]}</small>`}`);
         c.style.setProperty('--c', C.col);
         c.onclick = () => { this.towerView = k; Sfx.play('click'); this.showTowers(); };
         grid.appendChild(c);
@@ -515,7 +534,7 @@ export const UI = {
     let html = `<div class="td-top" style="--c:${C.col}"><img src="${SPR.portrait(T.evo[T.evo.length - 1])}" alt="">
       <div><h3 class="ol">${T.name}</h3><span class="role">${ic(CLS_IC[TOWER_CLASS[k]])} ${C.n}</span><p>${T.desc}</p></div>
       <div class="td-xp"><small>XP de ${T.name}</small><b class="ol">${fmt(xp)}</b></div></div>`;
-    if (!open) html += `<p class="td-lock">🔒 Se desbloquea al llegar al <b>nivel de entrenador ${TOWER_UNLOCK[k]}</b> (ahora: ${d.level}).</p>`;
+    if (!open) html += `<p class="td-lock">${ic('lock')} Se desbloquea al llegar al <b>nivel de entrenador ${TOWER_UNLOCK[k]}</b> (ahora: ${d.level}).</p>`;
     html += `<p class="td-hint">El nivel 1 de cada ruta viene de serie. Gana XP de ${T.name} usándolo en partidas. Mantén pulsada (o pasa el ratón por) una mejora para ver qué hace.</p><div class="up-desc td-desc" id="td-desc">${ic('info')} Mantén pulsada una mejora para ver qué hace</div>`;
     T.paths.forEach((path, p) => {
       html += `<div class="td-path"><b class="pn ol-s">${path.name}</b><div class="td-nodes">`;
@@ -542,7 +561,7 @@ export const UI = {
     const box = $('#power-list'); box.innerHTML = '';
     for (const id of POWER_ORDER) {
       const P = POWERS[id], n = Save.data.powers[id] || 0;
-      const c = el('div', 'pcard', `<div class="picon">${P.icon}</div><b class="ol-s">${P.n}</b><p>${P.d}</p><span class="have">Tienes: <b>${n}</b></span><button class="chunky ${Save.data.coins >= P.price ? 'green' : 'grey'} small"><span class="ol-s">Comprar</span><small><i class="pcoin"></i> ${P.price}</small></button>`);
+      const c = el('div', 'pcard', `<div class="picon">${ic(POW_IC[id])}</div><b class="ol-s">${P.n}</b><p>${P.d}</p><span class="have">Tienes: <b>${n}</b></span><button class="chunky ${Save.data.coins >= P.price ? 'green' : 'grey'} small"><span class="ol-s">Comprar</span><small><i class="pcoin"></i> ${P.price}</small></button>`);
       c.querySelector('button').onclick = () => {
         if (Save.data.coins < P.price) { Sfx.play('deny'); return; }
         Save.data.coins -= P.price; Save.data.powers[id] = n + 1; Save.store(); Sfx.play('buy'); this.showPowers();
@@ -567,7 +586,7 @@ export const UI = {
     this.pagers[key] = box;
     let bar = box.nextElementSibling;
     if (!bar || !bar.classList.contains('pager')) {
-      bar = el('div', 'pager', '<button class="pg-b" data-d="-1">◀</button><span class="ol-s"></span><button class="pg-b" data-d="1">▶</button>');
+      bar = el('div', 'pager', `<button class="pg-b" data-d="-1">${ic('prev')}</button><span class="ol-s"></span><button class="pg-b" data-d="1">${ic('next')}</button>`);
       box.after(bar);
       const go = d => { const n = (box._pages || []).length; if (n < 2) return; this.pg[key] = Math.max(0, Math.min(n - 1, (this.pg[key] || 0) + d)); this.showPage(box, key); Sfx.play('click'); };
       bar.querySelectorAll('.pg-b').forEach(b => b.onclick = () => go(+b.dataset.d));
@@ -615,6 +634,9 @@ export const UI = {
     if (snap) this.game.restore(snap); else Save.clearGame();
     this.startRound0 = snap ? (snap.startRound0 ?? this.game.mode.startRound ?? 0) : this.game.round;
     this.game.startRound0 = this.startRound0;
+    this.gameXp = (snap && snap.gameXp) || {};
+    // partidas guardadas antes de la XP por ronda: se abona ahora la de las rondas ya jugadas
+    if (snap && !snap.gameXp) this.giveXp(this.oldXp(this.game, snap.round - this.startRound0));
     this.applySettings();
     this.world.setMap(map, this.quality() === 'low' ? 1.1 : 1.6);
     this.fit();
@@ -643,7 +665,39 @@ export const UI = {
   persist() {
     const g = this.game;
     if (!g || g.over || g.roundActive) return;
-    Save.putGame(Object.assign(g.snapshot(), { startRound0: this.startRound0 }));
+    Save.putGame(Object.assign(g.snapshot(), { startRound0: this.startRound0, gameXp: this.gameXp }));
+  },
+  giveXp(xp) {
+    for (const [k, v] of Object.entries(xp)) {
+      Save.data.txp[k] = (Save.data.txp[k] || 0) + v;
+      this.gameXp[k] = (this.gameXp[k] || 0) + v;
+    }
+    Save.store();
+  },
+  oldXp(g, played) {
+    const pops = {};
+    for (const t of g.towers) if (!t.hero) pops[t.key] = (pops[t.key] || 0) + t.pops + 1;
+    const tot = Object.values(pops).reduce((a, b) => a + b, 0) || 1;
+    return Object.fromEntries(Object.entries(pops).map(([k, p]) => [k, Math.round(played * 5 + p / tot * played * 30)]));
+  },
+  // fin de ronda: cada Pokémon gana su XP en el momento y se avisa si ya puede subir de nivel
+  roundXp(xp) {
+    const g = this.game, before = {};
+    for (const k in xp) before[k] = Save.data.txp[k] || 0;
+    this.giveXp(xp);
+    for (const [k, v] of Object.entries(xp)) {
+      const mine = g.towers.filter(x => x.key === k);
+      g.text(mine[0].x, mine[0].y - 30, `+${v} XP`, '#7fe0ff');
+      const need = Math.min(...mine.map(t => this.xpNeed(t)));
+      if (before[k] < need && Save.data.txp[k] >= need) this.toast(`¡${TOWERS[k].name} puede subir!`, 'Selecciónalo y desbloquea una mejora con su XP.', TOWERS[k].evo[0]);
+    }
+  },
+  // XP de la mejora más barata que este Pokémon tiene a la vista y bloqueada (Infinity si no hay)
+  xpNeed(t) { return Math.min(...[0, 1, 2].filter(p => this.game.upgradeState(t, p).why === 'xp').map(p => upgradeXp(t.key, t.tiers[p]))); },
+  unlockTier(t, p) {
+    if (!Save.buyUpgrade(t.key, p)) { Sfx.play('deny'); this.toastSmall(`Te falta XP de ${TOWERS[t.key].name}`); return; }
+    this.game.unl.ups[t.key] = Save.upTiers(t.key);
+    Sfx.play('buy');
   },
   toMenu() { this.persist(); this.showMenu(); },
   buildShop() {
@@ -668,7 +722,7 @@ export const UI = {
       if (key !== 'hero') c.style.setProperty('--cc', CLASSES[TOWER_CLASS[key]].col);
       c.dataset.key = key;
       if (key === 'hero') c.style.setProperty('--hc', D.col);
-      c.innerHTML = `<div class="pic"><img src="${SPR.portrait(D.evo[0])}" alt="" draggable="false"></div><span class="cn">${D.name}</span><span class="cc ol" data-cost></span><kbd>${hk}</kbd>${key === 'hero' ? '<em>HÉROE</em>' : water ? '<em>AGUA</em>' : ''}${allowed ? '' : locked ? `<i class="ban lockv">🔒<small>Nv ${TOWER_UNLOCK[key]}</small></i>` : '<i class="ban">🚫</i>'}`;
+      c.innerHTML = `<div class="pic"><img src="${SPR.portrait(D.evo[0])}" alt="" draggable="false"></div><span class="cn">${D.name}</span><span class="cc ol" data-cost></span><kbd>${hk}</kbd>${key === 'hero' ? '<em>HÉROE</em>' : water ? '<em>AGUA</em>' : ''}${allowed ? '' : locked ? `<i class="ban lockv">${ic('lock')}<small>Nv ${TOWER_UNLOCK[key]}</small></i>` : `<i class="ban">${ic('ban')}</i>`}`;
       c.addEventListener('pointerdown', ev => {
         ev.preventDefault();
         if (!allowed) { Sfx.play('deny'); this.toastSmall(locked ? `Se desbloquea en el nivel de entrenador ${TOWER_UNLOCK[key]}` : 'No disponible en este modo'); return; }
@@ -704,7 +758,7 @@ export const UI = {
     const tray = $('#pow-tray'); tray.innerHTML = '';
     for (const id of POWER_ORDER) {
       const P = POWERS[id], n = Save.data.powers[id] || 0;
-      const b = el('button', 'pw' + (n ? '' : ' empty'), `<span class="pi">${P.icon}</span><b class="ol-s">${P.n}</b><em class="ol-s">${n}</em>`);
+      const b = el('button', 'pw' + (n ? '' : ' empty'), `<span class="pi">${ic(POW_IC[id])}</span><b class="ol-s">${P.n}</b><em class="ol-s">${n}</em>`);
       b.title = P.d;
       b.onclick = () => {
         if (!Save.data.powers[id] || !this.game || this.paused) { Sfx.play('deny'); return; }
@@ -719,7 +773,7 @@ export const UI = {
     const t = $('#tip');
     const dt = D.base.dtype;
     const cat = key === 'hero' ? 'Héroe · ' + D.role : TOWER_CAT[key];
-    t.innerHTML = `<b class="ol">${D.name}</b> <small class="cat" style="--c:${key === 'hero' ? D.col : CAT_COL[cat]}">${cat}</small><p>${D.desc}</p>${dt ? `<small>Daño: ${DTYPE_NAMES[dt]}</small>` : ''}${key !== 'hero' ? `<small class="cls" style="--c:${CLASSES[TOWER_CLASS[key]].col}">${ic(CLS_IC[TOWER_CLASS[key]])} ${CLASSES[TOWER_CLASS[key]].n}</small>` : ''}${!this.game.unlocked(key) ? `<small class="warn">🔒 Se desbloquea en el nivel de entrenador ${TOWER_UNLOCK[key]}</small>` : this.game.allowed(key) ? '' : '<small class="warn">No disponible en este modo</small>'}<div class="evo">${[...new Set(D.evo)].map(d => `<img src="${SPR.portrait(d)}" alt="">`).join('<span>›</span>')}</div>`;
+    t.innerHTML = `<b class="ol">${D.name}</b> <small class="cat" style="--c:${key === 'hero' ? D.col : CAT_COL[cat]}">${cat}</small><p>${D.desc}</p>${dt ? `<small>Daño: ${DTYPE_NAMES[dt]}</small>` : ''}${key !== 'hero' ? `<small class="cls" style="--c:${CLASSES[TOWER_CLASS[key]].col}">${ic(CLS_IC[TOWER_CLASS[key]])} ${CLASSES[TOWER_CLASS[key]].n}</small>` : ''}${!this.game.unlocked(key) ? `<small class="warn">${ic('lock')} Se desbloquea en el nivel de entrenador ${TOWER_UNLOCK[key]}</small>` : this.game.allowed(key) ? '' : '<small class="warn">No disponible en este modo</small>'}<div class="evo">${[...new Set(D.evo)].map(d => `<img src="${SPR.portrait(d)}" alt="">`).join('<span>›</span>')}</div>`;
     const r = card.getBoundingClientRect(), sr = $('#stage').getBoundingClientRect();
     t.style.top = Math.max(10, Math.min(this.view.fh - 220, (r.top - sr.top) / this.scale)) + 'px';
     t.classList.add('show');
@@ -774,7 +828,7 @@ export const UI = {
     const D = g.def(t);
     p.classList.toggle('right', t.x < 360);
     const states = t.hero ? [] : [0, 1, 2].map(i => g.upgradeState(t, i));
-    const sig = [t.id, t.tiers, t.target, t.level, states.map(s => s.ok + s.why + s.cost).join(), g.sellValue(t), p.classList.contains('right')].join('|');
+    const sig = [t.id, t.tiers, t.target, t.level, states.map(s => s.ok + s.why + s.cost).join(), t.hero ? 0 : Save.data.txp[t.key], g.sellValue(t), p.classList.contains('right')].join('|');
     if (sig === this.panelSig && p.classList.contains('open')) { this.panelLive(); return; }
     if (this.panelFor !== t.id) { this.panelFor = t.id; this.upDesc = null; }
     this.panelSig = sig;
@@ -783,10 +837,10 @@ export const UI = {
     const col = t.hero ? D.col : CLASSES[cls].col;
     const chip = t.hero ? `<i class="pchip" style="--c:${D.col}">${ic('crown')} Héroe · ${D.role}</i>` : `<i class="pchip" style="--c:${col}">${ic(CLS_IC[cls])} ${CLASSES[cls].n}</i>${D.water ? `<i class="pchip" style="--c:#2f8fe0">${ic('water')} Agua</i>` : ''}`;
     let html = `<div class="ph" style="--c:${col}"><div class="ph-pic"><img src="${SPR.portrait(D.evo[stg])}" alt=""></div>
-      <div class="ph-txt"><b class="ol">${D.names[stg]}</b><span class="pchips">${chip}</span><small>${ic('trophy')} Derrotas: <span id="pops">${fmt(t.pops)}</span></small></div>
+      <div class="ph-txt"><b class="ol">${D.names[stg]}</b><span class="pchips">${chip}</span><small>${ic('trophy')} <i class="lb">Derrotas: </i><span id="pops">${fmt(t.pops)}</span></small></div>
       <div class="ph-btns">${t.hero ? '' : `<button class="ibtn" data-act="info" title="Pokédex: todas las mejoras">${ic('info')}</button>`}<button class="ibtn" data-act="close" title="Cerrar">${ic('close')}</button></div></div>`;
     if (!(D.kind === 'farm' || (D.kind === 'support' && !t.st.atk))) {
-      html += `<div class="targ"><button data-act="tprev">◀</button><span class="ol-s">${ic('target')} ${TARGETS.find(x => x[0] === t.target)[1]}</span><button data-act="tnext">▶</button></div>`;
+      html += `<div class="targ"><button data-act="tprev">${ic('prev')}</button><span class="ol-s">${ic('target')} ${TARGETS.find(x => x[0] === t.target)[1]}</span><button data-act="tnext">${ic('next')}</button></div>`;
     }
     if (t.hero) {
       const need = HERO_XP(t.level);
@@ -796,6 +850,8 @@ export const UI = {
         ${nextEvo && D.evo[heroStage(t.key, nextEvo)] !== D.evo[stg] ? `<p class="nevo"><img src="${SPR.portrait(D.evo[heroStage(t.key, nextEvo)])}" alt="">Evoluciona en Nv ${nextEvo}</p>` : ''}
         <ul>${D.lv.slice(1, t.level + 1).map((s, i) => `<li><b>${i + 1}</b> ${s[0]}</li>`).reverse().join('')}</ul></div>`;
     } else {
+      const xp = Save.data.txp[t.key] || 0, need = this.xpNeed(t), open = need < Infinity;
+      html += `<div class="mxp${xp >= need ? ' can' : ''}">${ic('star')}<span class="mxp-bar"><i style="width:${open ? Math.min(100, xp / need * 100) : 100}%"></i><b class="ol-s">${open ? `${fmt(xp)} / ${fmt(need)} XP` : `${fmt(xp)} XP`}</b></span></div>`;
       D.paths.forEach((path, i) => {
         const s = states[i], tier = t.tiers[i];
         const pips = [0, 1, 2, 3, 4].map(j => `<i class="${j < tier ? 'on' : ''}${j === 4 ? ' t5' : ''}"></i>`).join('');
@@ -807,7 +863,10 @@ export const UI = {
           const evo = evoTo !== stg ? `<img class="evo-pic" src="${SPR.portrait(D.evo[evoTo])}" alt="" title="Evoluciona">` : '';
           const head = `<span class="uico upk">${upgradeIcon(t.key, i, tier)}</span><span class="ut"><small>Nv ${tier + 1} · ${path.name}</small><b>${u[0]}</b></span>`;
           if (s.why === 'lock') btn = `<div class="up2 locked" data-hold="${i},${tier}">${head}<span class="cost lk">${ic('lock')}</span></div>`;
-          else if (s.why === 'xp') btn = `<div class="up2 locked xp" data-hold="${i},${tier}">${head}<span class="cost lk">${ic('lock')}<small>${fmt(upgradeXp(t.key, tier))} XP</small></span></div>`;
+          else if (s.why === 'xp') {
+            const can = (Save.data.txp[t.key] || 0) >= upgradeXp(t.key, tier);
+            btn = `<button class="up2 uxp${can ? ' can' : ''}" data-act="unlock" data-p="${i}" data-hold="${i},${tier}">${evo}${head}<span class="cost lk">${ic(can ? 'unlock' : 'lock')}<small>${fmt(upgradeXp(t.key, tier))} XP</small></span></button>`;
+          }
           else btn = `<button class="up2 ${s.ok ? 'ok' : 'poor'}" data-act="up" data-p="${i}" data-hold="${i},${tier}">${evo}${head}<span class="cost ol">₽${fmt(s.cost)}</span><kbd>${[',', '.', '/'][i]}</kbd></button>`;
         }
         html += `<div class="upath" style="--pc:${PATH_COL[i]}"><div class="up-own" ${own ? `data-hold="${i},${tier - 1}"` : ''}><span class="uico${own ? ' upk' : ''}">${own ? upgradeIcon(t.key, i, tier - 1) : `<em>${i + 1}</em>`}</span><span class="pips">${pips}</span></div>${btn}</div>`;
@@ -899,7 +958,8 @@ export const UI = {
       t.target = TARGETS[(i + (act === 'tnext' ? 1 : 3)) % 4][0];
       Sfx.play('click');
     }
-    if (act === 'up') { if (!g.upgrade(t, +data.p)) Sfx.play('deny'); else SPR.preload([g.dex(t)]); }
+    if (act === 'unlock') this.unlockTier(t, +data.p);
+    if (act === 'up') { if (!t.hero && g.upgradeState(t, +data.p).why === 'xp') this.unlockTier(t, +data.p); else if (!g.upgrade(t, +data.p)) Sfx.play('deny'); else SPR.preload([g.dex(t)]); }
     if (act === 'sell') { if (g.sell(t) === false) { Sfx.play('deny'); return; } this.selected = null; }
     this.panelSig = ''; this.renderPanel(); this.updateShop(); this.persist();
   },
@@ -951,7 +1011,7 @@ export const UI = {
     const state = !g.roundActive ? 'start' : g.speed > 1 ? 'fast' : 'normal';
     if (go.dataset.s !== state) {
       go.dataset.s = state; go.className = 'go ' + state;
-      go.innerHTML = `<span class="go-ico">${state === 'fast' ? '⏩' : '▶'}</span>`;
+      go.innerHTML = `<span class="go-ico">${ic(state === 'fast' ? 'fast' : 'next')}</span>`;
     }
   },
   goPress() {
@@ -977,7 +1037,7 @@ export const UI = {
       case 'sell': Sfx.play('sell'); break;
       case 'leak': Sfx.play('leak'); { const s = $('#lives').parentElement; s.classList.remove('hurt'); void s.offsetWidth; s.classList.add('hurt'); } break;
       case 'round': Sfx.play('round'); break;
-      case 'roundEnd': this.toastSmall(`Ronda ${d.round} superada${d.bonus ? ' · +₽' + fmt(d.bonus) : ''}`); break;
+      case 'roundEnd': this.roundXp(d.xp); this.toastSmall(`Ronda ${d.round} superada${d.bonus ? ' · +₽' + fmt(d.bonus) : ''}`); break;
       case 'save': this.persist(); break;
       case 'newEnemy': { const E = ENEMIES[d]; this.toast(`¡Nuevo enemigo: ${E.n}!`, `${E.team}. ${ENEMY_INFO[d]}`, E.dex, true); break; }
       case 'win':
@@ -1013,12 +1073,9 @@ export const UI = {
     }
     d.best[g.map.id] = Math.max(d.best[g.map.id] || 0, g.round);
     d.coins += coins;
-    // XP de cada Pokémon usado: una base por ronda jugada + su parte de las derrotas
-    const pops = {};
-    for (const t of g.towers) if (!t.hero) pops[t.key] = (pops[t.key] || 0) + t.pops + 1;
-    const tot = Object.values(pops).reduce((a, b) => a + b, 0) || 1;
-    const txp = Object.entries(pops).map(([k, p]) => [k, Math.round((played * 5 + p / tot * played * 30) * (win ? 1.25 : 1))]).sort((a, b) => b[1] - a[1]);
-    for (const [k, v] of txp) d.txp[k] = (d.txp[k] || 0) + v;
+    // la XP de cada Pokémon ya se ha ido sumando ronda a ronda; al ganar, un 25 % extra
+    if (win) this.giveXp(Object.fromEntries(Object.entries(this.gameXp).map(([k, v]) => [k, Math.round(v * 0.25)])));
+    const txp = Object.entries(this.gameXp).sort((a, b) => b[1] - a[1]);
     const lv0 = d.level;
     const ups = Save.addXp(xp);
     const newMons = TOWER_ORDER.filter(k => TOWER_UNLOCK[k] > lv0 && TOWER_UNLOCK[k] <= d.level);
@@ -1030,9 +1087,9 @@ export const UI = {
     $('#end-title').textContent = win ? '¡VICTORIA!' : 'DERROTA';
     $('#end-text').textContent = win ? `Has defendido ${g.map.n} en ${g.diff.n}${g.modeKey !== 'standard' ? ' (' + g.mode.n + ')' : ''}.` : `Los enemigos han arrasado ${g.map.n} en la ronda ${g.round}.`;
     $('#end-rewards').innerHTML = r ? `<div class="rw"><span class="rxp">+${fmt(r.xp)} EXP</span><span class="rco"><i class="pcoin"></i>+${fmt(r.coins)}</span></div>
-      ${r.firstMedal ? '<p class="rmed">🏅 ¡Medalla nueva! (Pokémonedas x2)</p>' : ''}${r.ups ? `<p class="rlv">⭐ ¡Nivel de entrenador ${Save.data.level}! +${r.ups} punto${r.ups > 1 ? 's' : ''} de Conocimiento</p>` : ''}
+      ${r.firstMedal ? `<p class="rmed">${ic('medal')} ¡Medalla nueva! (Pokémonedas x2)</p>` : ''}${r.ups ? `<p class="rlv">${ic('star')} ¡Nivel de entrenador ${Save.data.level}! +${r.ups} punto${r.ups > 1 ? 's' : ''} de Conocimiento</p>` : ''}
       ${r.txp.length ? `<div class="rtxp">${r.txp.slice(0, 5).map(([k, v]) => `<span><img src="${SPR.portrait(TOWERS[k].evo[0])}" alt=""><b>+${fmt(v)}</b></span>`).join('')}<small>XP de Pokémon</small></div>` : ''}
-      ${r.newMons.length ? `<p class="rnew">🔓 ¡Nuevo${r.newMons.length > 1 ? 's' : ''} Pokémon: ${r.newMons.map(k => TOWERS[k].name).join(', ')}!</p>` : ''}` : '';
+      ${r.newMons.length ? `<p class="rnew">${ic('unlock')} ¡Nuevo${r.newMons.length > 1 ? 's' : ''} Pokémon: ${r.newMons.map(k => TOWERS[k].name).join(', ')}!</p>` : ''}` : '';
     $('#end').classList.toggle('win', win);
     $('#end-free').style.display = win ? '' : 'none';
     this.modal('#end');
@@ -1125,7 +1182,7 @@ export const UI = {
   frame(t) {
     requestAnimationFrame(tt => this.frame(tt));
     const dt = Math.min(0.1, (t - (this.lastT || t)) / 1000); this.lastT = t;
-    if (!this.game) { this.drawHeroPreview(t / 1000); return; }
+    if (!this.game) { this.drawHeroPreview(t / 1000); this.drawParty(t / 1000); return; }
     const g = this.game;
     if (!this.paused && !g.over) {
       this.acc += dt * g.speed;
