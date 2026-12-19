@@ -17,8 +17,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jersey+10&display=swap" rel="stylesheet">
-  <script type="module" crossorigin src="./assets/index-BlIdV2Bz.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-CT-WnBO3.css">
+  <script type="module" crossorigin src="./assets/index-7mVpsAwu.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-B4FheUfZ.css">
 </head>
 <body>
 <div id="stage">
@@ -26,6 +26,7 @@
   <section id="menu" class="screen">
     <div class="menu-bg"><i id="bgA"></i><i id="bgB"></i></div>
     <div class="menu-shade"></div>
+    <canvas id="party" width="280" height="200"></canvas>
     <header class="topbar">
       <div class="player" title="Nivel de entrenador">
         <div class="plv ol" id="plv">1</div>
@@ -33,9 +34,9 @@
       </div>
       <div class="topbar-r">
         <div class="coins"><i class="pcoin"></i><span class="ol" id="coins">0</span></div>
-        <button class="round-btn hidden" id="fs-btn" title="Pantalla completa">⛶</button>
-        <button class="round-btn mute-btn" title="Sonido">🔊</button>
-        <button class="round-btn" id="set-btn" title="Ajustes">⚙</button>
+        <button class="round-btn hidden" id="fs-btn" title="Pantalla completa" data-ic="full"></button>
+        <button class="round-btn mute-btn" title="Sonido"></button>
+        <button class="round-btn" id="set-btn" title="Ajustes" data-ic="gear"></button>
       </div>
     </header>
     <div class="logo">
@@ -50,23 +51,23 @@
     <nav class="menu-tiles">
       <button class="tile" id="t-towers"><span class="tile-pic ico-mon"><img id="t-mon-img" alt=""></span><b class="ol-s">Pokémon</b><em class="badge hidden" id="mon-badge">!</em></button>
       <button class="tile" id="t-heroes"><span class="tile-pic"><img id="t-hero-img" alt=""></span><b class="ol-s">Héroes</b></button>
-      <button class="tile" id="t-know"><span class="tile-pic ico-know">✦</span><b class="ol-s">Conocimiento</b><em class="badge hidden" id="know-badge">0</em></button>
-      <button class="tile" id="t-powers"><span class="tile-pic ico-pow">⚡</span><b class="ol-s">Poderes</b></button>
-      <button class="tile" id="t-dex"><span class="tile-pic ico-dex">◉</span><b class="ol-s">Enemigos</b></button>
-      <button class="tile" id="t-help"><span class="tile-pic ico-help">?</span><b class="ol-s">Ayuda</b></button>
+      <button class="tile" id="t-know"><span class="tile-pic ico-know" data-ic="book"></span><b class="ol-s">Conocimiento</b><em class="badge hidden" id="know-badge">0</em></button>
+      <button class="tile" id="t-powers"><span class="tile-pic ico-pow" data-ic="bolt"></span><b class="ol-s">Poderes</b></button>
+      <button class="tile" id="t-dex"><span class="tile-pic ico-dex" data-ic="boss"></span><b class="ol-s">Enemigos</b></button>
+      <button class="tile" id="t-help"><span class="tile-pic ico-help" data-ic="help"></span><b class="ol-s">Ayuda</b></button>
     </nav>
-    <footer>Sprites y retratos: <a href="https://sprites.pmdcollab.org" target="_blank" rel="noopener">PMD SpriteCollab</a> (créditos a sus artistas) · Pokémon © Nintendo / Game Freak / Creatures · Fangame sin ánimo de lucro · v5.3</footer>
+    <footer>Sprites y retratos: <a href="https://sprites.pmdcollab.org" target="_blank" rel="noopener">PMD SpriteCollab</a> (créditos a sus artistas) · Pokémon © Nintendo / Game Freak / Creatures · Fangame sin ánimo de lucro · v5.4</footer>
   </section>
 
   <!-- SELECCIÓN DE MAPA -->
   <section id="maps-screen" class="screen sub hidden">
-    <header class="subbar"><button class="round-btn back" data-back>◀</button><h2 class="ol">Elige un mapa</h2><div class="tabs" id="map-tabs"></div></header>
+    <header class="subbar"><button class="round-btn back" data-back title="Volver" data-ic="prev"></button><h2 class="ol">Elige un mapa</h2><div class="tabs" id="map-tabs"></div></header>
     <div id="maps" class="scroll"></div>
   </section>
 
   <!-- HÉROES -->
   <section id="heroes-screen" class="screen sub hidden">
-    <header class="subbar"><button class="round-btn back" data-back>◀</button><h2 class="ol">Héroes</h2><div class="coins sm"><i class="pcoin"></i><span class="ol coins-v">0</span></div></header>
+    <header class="subbar"><button class="round-btn back" data-back title="Volver" data-ic="prev"></button><h2 class="ol">Héroes</h2><div class="coins sm"><i class="pcoin"></i><span class="ol coins-v">0</span></div></header>
     <div class="heroes-wrap">
       <div class="lcol hl-col"><div id="hero-list" class="scroll"></div></div>
       <div id="hero-detail"></div>
@@ -75,7 +76,7 @@
 
   <!-- CONOCIMIENTO -->
   <section id="know-screen" class="screen sub hidden">
-    <header class="subbar"><button class="round-btn back" data-back>◀</button><h2 class="ol">Conocimiento Pokémon</h2><div class="kpts"><span class="ol-s">Puntos</span><b class="ol" id="kpts">0</b></div><button class="chunky grey small reset-k" id="know-reset"><span class="ol-s">Reiniciar</span></button></header>
+    <header class="subbar"><button class="round-btn back" data-back title="Volver" data-ic="prev"></button><h2 class="ol">Conocimiento Pokémon</h2><div class="kpts"><span class="ol-s">Puntos</span><b class="ol" id="kpts">0</b></div><button class="chunky grey small reset-k" id="know-reset"><span class="ol-s">Reiniciar</span></button></header>
     <p class="sub-hint">Gana puntos subiendo de nivel de entrenador. Un nodo se puede comprar cuando está enlazado con uno que ya tienes (los marcados con ⛓ necesitan todos sus enlaces). Arrastra para moverte por el mapa.</p>
     <div id="know-map" class="kmap"><div id="know-tree"><svg id="know-lines"></svg></div></div>
     <div id="know-info" class="kinfo hidden"></div>
@@ -83,7 +84,7 @@
 
   <!-- MIS POKÉMON (desbloqueos y XP) -->
   <section id="towers-screen" class="screen sub hidden">
-    <header class="subbar"><button class="round-btn back" data-back>◀</button><h2 class="ol">Mis Pokémon</h2><div class="tabs" id="class-tabs"></div></header>
+    <header class="subbar"><button class="round-btn back" data-back title="Volver" data-ic="prev"></button><h2 class="ol">Mis Pokémon</h2><div class="tabs" id="class-tabs"></div></header>
     <div class="towers-wrap">
       <div class="lcol tg-col"><div id="tower-grid" class="scroll"></div></div>
       <div id="tower-detail" class="scroll"></div>
@@ -92,8 +93,8 @@
 
   <!-- PODERES -->
   <section id="powers-screen" class="screen sub hidden">
-    <header class="subbar"><button class="round-btn back" data-back>◀</button><h2 class="ol">Tienda de Poderes</h2><div class="coins sm"><i class="pcoin"></i><span class="ol coins-v">0</span></div></header>
-    <p class="sub-hint">Los poderes se usan durante la partida desde el botón ⚡. Se compran con Pokémonedas, que ganas al terminar partidas.</p>
+    <header class="subbar"><button class="round-btn back" data-back title="Volver" data-ic="prev"></button><h2 class="ol">Tienda de Poderes</h2><div class="coins sm"><i class="pcoin"></i><span class="ol coins-v">0</span></div></header>
+    <p class="sub-hint">Los poderes se usan durante la partida desde el botón del rayo. Se compran con Pokémonedas, que ganas al terminar partidas.</p>
     <div id="power-list"></div>
   </section>
 
@@ -109,21 +110,21 @@
         </div>
         <div class="hud-right">
           <div class="round-plate"><small class="ol-s" id="mode-tag"></small><div><small class="ol-s">RONDA</small><span id="round" class="ol">1/60</span></div><div class="rprog"><i id="rprog"></i></div></div>
-          <button id="pause" class="round-btn gear" title="Pausa (Esc)">⚙</button>
+          <button id="pause" class="round-btn gear" title="Pausa (Esc)" data-ic="gear"></button>
         </div>
       </div>
       <div id="panel"></div>
-      <button id="place-x"><span class="ol-s">Toca el mapa para colocarlo</span><i>✕</i></button>
+      <button id="place-x"><span class="ol-s">Toca el mapa para colocarlo</span><i data-ic="close"></i></button>
       <div id="abils"></div>
       <div id="toasts"></div>
       <div id="banner" class="ol"></div>
       <div id="pow-wrap">
-        <button id="pow-btn" class="round-btn pow" title="Poderes">⚡</button>
+        <button id="pow-btn" class="round-btn pow" title="Poderes" data-ic="bolt"></button>
         <div id="pow-tray"></div>
       </div>
       <div id="go-wrap">
         <label class="auto ol-s"><input type="checkbox" id="auto"> Auto</label>
-        <button id="go" class="go start" title="Espacio"><span class="go-ico">▶</span></button>
+        <button id="go" class="go start" title="Espacio"><span class="go-ico" data-ic="next"></span></button>
       </div>
     </div>
     <aside id="shop">
@@ -149,7 +150,7 @@
     <button class="chunky green" id="resume"><span class="ol">Continuar</span></button>
     <button class="chunky blue" id="restart"><span class="ol">Reiniciar</span></button>
     <button class="chunky red" id="quit"><span class="ol">Guardar y salir</span></button>
-    <div class="pause-row"><button class="round-btn mute-btn dark">🔊</button><button class="round-btn dark" id="pause-set" title="Ajustes">⚙</button></div></div></div>
+    <div class="pause-row"><button class="round-btn mute-btn dark" title="Sonido"></button><button class="round-btn dark" id="pause-set" title="Ajustes" data-ic="gear"></button></div></div></div>
   <div class="modal" id="settings"><div class="box"><h3 class="ol">Ajustes</h3>
     <div class="set-list">
       <div class="set"><span>Calidad gráfica</span><div class="seg" data-set="quality"><button data-v="auto">Auto</button><button data-v="low">Baja</button><button data-v="mid">Media</button><button data-v="high">Alta</button></div></div>
@@ -172,11 +173,11 @@
       <li>Los Pokémon de los equipos villanos recorren el camino. Si llegan al final pierdes vidas según las capas que les queden.</li>
       <li>Cada enemigo esconde otros más débiles: derrota a <b>Zubat</b> y aparece un <b>Rattata</b>; un <b>Camerupt</b> suelta 4 <b>Weezing</b>…</li>
       <li>Coloca Pokémon desde la Pokédex: arrástralo al mapa, o tócalo y luego toca el sitio (tócalo otra vez para cancelar). <b>Squirtle</b> y <b>Magikarp</b> sólo van en el <b>agua</b>. Cada uno tiene <b>3 rutas de 5 mejoras</b>: dos rutas como máximo y sólo una por encima del nivel 2. Al mejorar, <b>evolucionan</b>.</li>
-      <li><b>Clases</b>: Básicos, Tácticos, Místicos y Apoyo. Se desbloquean más Pokémon al subir de nivel de entrenador, y sus mejoras con la <b>XP de cada Pokémon</b> (en <b>Mis Pokémon</b>).</li>
+      <li><b>Clases</b>: Básicos, Tácticos, Místicos y Apoyo. Se desbloquean más Pokémon al subir de nivel de entrenador, y sus mejoras con la <b>XP de cada Pokémon</b>, que gana al acabar cada ronda: gástala en plena partida desde su panel o en <b>Mis Pokémon</b>.</li>
       <li><b>Héroes</b>: uno por partida, suben de nivel solos hasta el 20, desbloquean habilidades y evolucionan. Se desbloquean con <b>Pokémonedas</b>.</li>
       <li><b>Conocimiento Pokémon</b>: mejoras permanentes que pagas con los puntos que ganas al subir de nivel de entrenador.</li>
       <li><b>Modos</b>: cada dificultad tiene retos propios (Deflación, Inverso, Apocalipsis, Medio Dinero, Reto Élite…). Cada uno da su medalla.</li>
-      <li><b>Poderes</b> (botón ⚡): consumibles de la tienda para salvar una ronda difícil.</li>
+      <li><b>Poderes</b> (botón del rayo): consumibles de la tienda para salvar una ronda difícil.</li>
       <li>La partida se <b>guarda sola</b> al final de cada ronda: vuelve con <b>Continuar</b>.</li>
       <li class="kb-only">Atajos: <kbd>Espacio</kbd> ronda / velocidad · <kbd>Q</kbd>…<kbd>J</kbd> Pokédex · <kbd>Z</kbd> héroe · <kbd>,</kbd> <kbd>.</kbd> <kbd>/</kbd> mejoras · <kbd>Tab</kbd> objetivo · <kbd>Supr</kbd> vender · <kbd>1-9</kbd> habilidades · <kbd>Esc</kbd> pausa.</li>
     </ul><button class="chunky green" data-close><span class="ol">¡A jugar!</span></button></div></div>
